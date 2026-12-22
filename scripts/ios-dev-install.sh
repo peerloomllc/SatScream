@@ -15,7 +15,7 @@
 #   MAC_REPO_PATH   repo path on the Mac mini (default peerloomllc/SatScream)
 #   TEAM_ID         signing team (default G79ALD29NA)
 #   KEYCHAIN_PATH   signing keychain (default ~/Library/Keychains/buildkey.keychain)
-#   DEVICE_UDID     target device (default: first connected iPhone)
+#   DEVICE_UDID     target device (default: the iPhone SE on the Mac)
 #   SKIP_INSTALL    set to 1 to build only
 #
 set -euo pipefail
@@ -70,11 +70,7 @@ if [ "${SKIP_INSTALL:-0}" = "1" ]; then
 fi
 
 # ── 3. Install + launch on the iPhone ───────────────────────────────────────
-DEVICE_UDID="${DEVICE_UDID:-$(ssh "$MAC_MINI" "xcrun devicectl list devices 2>/dev/null | grep -i iphone | grep -i available | grep -oE '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}' | head -1")}"
-if [ -z "$DEVICE_UDID" ]; then
-  echo "No connected iPhone found (set DEVICE_UDID to override)." >&2
-  exit 1
-fi
+DEVICE_UDID="${DEVICE_UDID:-00008030-0009714C2613402E}" # the iPhone SE
 
 step "install + launch on $DEVICE_UDID"
 ssh "$MAC_MINI" "bash -lc '
