@@ -38,7 +38,7 @@ struct PriceProvider: TimelineProvider {
             // recently, since iOS gives the app no background price loop.
             let fresh = await PriceFetcher.fetch()
             if let fresh {
-                persist(price: fresh)
+                await PriceAlerts.handleBackgroundPrice(fresh)
                 NSLog("[SatScreamWidget] timeline refreshed with live price \(fresh)")
             } else {
                 NSLog("[SatScreamWidget] timeline fell back to the cached price")
@@ -52,17 +52,6 @@ struct PriceProvider: TimelineProvider {
             let nextUpdate = Calendar.current.date(byAdding: .minute, value: 5, to: Date())!
             completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
         }
-    }
-
-    /// Write the freshly fetched price back to the shared App Group so the app opens
-    /// on the current number rather than its own older cache.
-    private func persist(price: Double) {
-        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
-        let fmt = DateFormatter()
-        fmt.dateFormat = "hh:mm:ss a"
-        fmt.locale = Locale(identifier: "en_US")
-        defaults.set(Float(price), forKey: "LAST_PRICE")
-        defaults.set("Last updated: \(fmt.string(from: Date()))", forKey: "LAST_UPDATE_TIME")
     }
 
     private func makeEntry(freshPrice: Double? = nil) -> PriceEntry {
@@ -99,59 +88,6 @@ struct PriceProvider: TimelineProvider {
         f.numberStyle = .decimal
         f.groupingSeparator = ","
         return f.string(from: NSNumber(value: value)) ?? "\(value)"
-    }
-}
-
-// MARK: - Price Fetching
-
-/// Mirrors BitcoinViewModel's fetch: CoinGecko first, Coinbase spot as fallback.
-/// Kept deliberately small and self-contained - the widget extension is a separate
-/// binary and cannot reach the app's view model.
-private enum PriceFetcher {
-
-    /// Widget extensions are killed if a timeline takes too long, so cap the wait
-    /// well under that and let the cached price cover a timeout.
-    private static let session: URLSession = {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest  = 8
-        cfg.timeoutIntervalForResource = 8
-        return URLSession(configuration: cfg)
-    }()
-
-    static func fetch() async -> Double? {
-        let primary = URL(string: "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd")!
-        if let price = await coinGecko(primary) { return price }
-
-        let secondary = URL(string: "https://api.coinbase.com/v2/prices/BTC-USD/spot")!
-        return await coinbase(secondary)
-    }
-
-    private static func coinGecko(_ url: URL) async -> Double? {
-        struct Response: Codable {
-            let bitcoin: BitcoinData
-            struct BitcoinData: Codable { let usd: Double }
-        }
-        do {
-            let (data, _) = try await session.data(from: url)
-            return try JSONDecoder().decode(Response.self, from: data).bitcoin.usd
-        } catch {
-            NSLog("[SatScreamWidget] CoinGecko fetch failed: \(error.localizedDescription)")
-            return nil
-        }
-    }
-
-    private static func coinbase(_ url: URL) async -> Double? {
-        struct Response: Codable {
-            let data: PriceData
-            struct PriceData: Codable { let amount: String }
-        }
-        do {
-            let (data, _) = try await session.data(from: url)
-            return Double(try JSONDecoder().decode(Response.self, from: data).data.amount)
-        } catch {
-            NSLog("[SatScreamWidget] Coinbase fetch failed: \(error.localizedDescription)")
-            return nil
-        }
     }
 }
 

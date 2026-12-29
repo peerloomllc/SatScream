@@ -44,7 +44,7 @@ There is no meaningful test suite - only the default template `junit`/Espresso s
 **Two display/alert modes, toggled by tapping the price (`tvPrice`):**
 - *Fiat mode* - USD per BTC. Pump = price ≥ target; dump = price ≤ target.
 - *Bitcoin Standard mode* (`Prefs.BITCOIN_STANDARD_MODE`) - sats per dollar = `100_000_000 / price`. **The comparison inverts:** pump = sats/$ ≤ target (BTC up), dump = sats/$ ≥ target (BTC down).
-- Alerts remember the mode they were set in (`*_IS_BITCOIN_MODE`) so the status text converts when the user switches modes (see `MainActivity.formatAlertTarget`). "Triggered" flags latch and reset with a ±1% hysteresis band. The firing logic (`BitcoinService`) and display logic (`MainActivity.renderAlertStatus`) are separate paths over the same prefs - keep them consistent.
+- Alerts remember the mode they were set in (`*_IS_BITCOIN_MODE`). `PriceAlert.check` compares each target in that unit, whatever mode is on screen, and the status text converts when the user switches modes (see `MainActivity.formatAlertTarget`). "Triggered" flags latch and reset with a ±1% hysteresis band. The firing logic (`PriceAlert`, called by `BitcoinService`) and display logic (`MainActivity.renderAlertStatus`) are separate paths over the same prefs - keep them consistent.
 
 **Activity map** (`android/app/src/main/AndroidManifest.xml`): `WelcomeActivity` (first launch, gated by `Prefs.WELCOME_SHOWN`) → `MainActivity` (price, toggles, numeric bottom-sheet for targets) ; `AudioSettingsActivity` (custom alert sounds, copies into `filesDir`, ≤10 MB / ≤5 s, all I/O off the main thread) ; `AboutActivity` → `WebViewActivity` (loads bundled `assets/use-lightning-network-modified.html`, not remote) ; `BootReceiver` (restarts the service after `BOOT_COMPLETED`).
 
@@ -54,7 +54,7 @@ Dark mode is a manual app preference (`Prefs.DARK_MODE` + `AppCompatDelegate.set
 
 ## iOS (`ios/`)
 
-Swift Package at `ios/SatScream/` (`Package.swift`), built/run with [`xtool`](https://github.com/xtool-org/xtool) - see `ios/SatScream/xtool.yml`. App sources under `Sources/SatScream/`, the home-screen widget under `Sources/SatScreamWidget/`. The `xtool/SatScream.app` build artifact is gitignored.
+Swift Package at `ios/SatScream/` (`Package.swift`), built/run with [`xtool`](https://github.com/xtool-org/xtool) - see `ios/SatScream/xtool.yml`. App sources under `Sources/SatScream/`, the home-screen widget under `Sources/SatScreamWidget/`. `PriceAlerts.swift` (preference keys, alert check, notification, price fetch) is compiled into both; the widget's copy is a symlink. While the app is closed, alerts are checked by the widget refresh and by the `BGAppRefreshTask` in `SatScreamApp.swift`, both on iOS's schedule. The `xtool/SatScream.app` build artifact is gitignored.
 
 Per the project's device workflow, iOS builds happen on the mac-mini and install to the USB-connected iPhone.
 

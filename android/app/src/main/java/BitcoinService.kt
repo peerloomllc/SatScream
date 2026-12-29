@@ -12,6 +12,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -42,6 +43,9 @@ class BitcoinService : Service() {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val dateFormat = SimpleDateFormat("hh:mm:ss a", Locale.US)
+
+    // The one running price loop, replaced on every start command
+    private var priceJob: Job? = null
 
     // Store last successful price to retain on failure
     private var lastSuccessfulPrice: Double? = null
@@ -88,21 +92,14 @@ class BitcoinService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIFICATION_ID, createNotification("Starting Bitcoin price updates..."))
 
-        scope.launch {
+        priceJob?.cancel()
+        priceJob = scope.launch {
             while (isActive) {
                 try {
                     val price = fetchBitcoinPrice()
 
                     // Access setup preferences
                     val prefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
-
-                    // 1. Get Targets
-                    val pumpTarget = prefs.getFloat(Prefs.PUMP_TARGET, 0f)
-                    val dumpTarget = prefs.getFloat(Prefs.DUMP_TARGET, 0f)
-
-                    // 2. Get Trigger States
-                    val pumpTriggered = prefs.getBoolean(Prefs.PUMP_TRIGGERED, false)
-                    val dumpTriggered = prefs.getBoolean(Prefs.DUMP_TRIGGERED, false)
 
                     if (price != null) {
                         // Success - store and update
@@ -123,102 +120,8 @@ class BitcoinService : Service() {
                         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                         manager.notify(NOTIFICATION_ID, notification)
 
-                        // Check if Bitcoin Standard Mode is enabled
-                        val isBitcoinStandardMode = prefs.getBoolean(Prefs.BITCOIN_STANDARD_MODE, false)
-
-                        if (isBitcoinStandardMode) {
-                            // ===========================
-                            // BITCOIN STANDARD MODE LOGIC
-                            // ===========================
-                            val satsPerDollar = (BtcPrice.SATS_PER_BTC / price)
-
-                            // PUMP ALERT: sats per dollar LESS THAN OR EQUAL TO target (BTC price going UP)
-                            if (pumpTarget > 0 && satsPerDollar <= pumpTarget && !pumpTriggered) {
-                                // Mark as triggered
-                                prefs.edit().putBoolean(Prefs.PUMP_TRIGGERED, true).apply()
-
-                                // Play Pump Sound
-                                playAlertSound(isPump = true)
-
-                                // Show Notification
-                                val satsPerDollarLong = satsPerDollar.toLong()
-                                val alertNotification = createAlertNotification(
-                                    "PUMPING ALERT! ${String.format(Locale.US, "%,d", satsPerDollarLong)} sats/$",
-                                    isPump = true
-                                )
-                                manager.notify(ALERT_NOTIFICATION_ID, alertNotification)
-                            }
-
-                            // DUMP ALERT: sats per dollar GREATER THAN OR EQUAL TO target (BTC price going DOWN)
-                            if (dumpTarget > 0 && satsPerDollar >= dumpTarget && !dumpTriggered) {
-                                // Mark as triggered
-                                prefs.edit().putBoolean(Prefs.DUMP_TRIGGERED, true).apply()
-
-                                // Play Dump Sound
-                                playAlertSound(isPump = false)
-
-                                // Show Notification
-                                val satsPerDollarLong = satsPerDollar.toLong()
-                                val alertNotification = createAlertNotification(
-                                    "DUMPING ALERT! ${String.format(Locale.US, "%,d", satsPerDollarLong)} sats/$",
-                                    isPump = false
-                                )
-                                manager.notify(ALERT_NOTIFICATION_ID, alertNotification)
-                            }
-
-                            // Reset triggers when price moves away from thresholds
-                            if (pumpTarget > 0 && satsPerDollar > pumpTarget * 1.01 && pumpTriggered) {
-                                prefs.edit().putBoolean(Prefs.PUMP_TRIGGERED, false).apply()
-                            }
-                            if (dumpTarget > 0 && satsPerDollar < dumpTarget * 0.99 && dumpTriggered) {
-                                prefs.edit().putBoolean(Prefs.DUMP_TRIGGERED, false).apply()
-                            }
-
-                        } else {
-                            // ===================
-                            // FIAT MODE LOGIC
-                            // ===================
-
-                            // PUMP ALERT: price GREATER THAN OR EQUAL TO target
-                            if (pumpTarget > 0 && price >= pumpTarget && !pumpTriggered) {
-                                // Mark as triggered
-                                prefs.edit().putBoolean(Prefs.PUMP_TRIGGERED, true).apply()
-
-                                // Play Pump Sound
-                                playAlertSound(isPump = true)
-
-                                // Show Notification
-                                val alertNotification = createAlertNotification(
-                                    "PUMPING ALERT! BTC: ${BtcPrice.formatUsd(price)}",
-                                    isPump = true
-                                )
-                                manager.notify(ALERT_NOTIFICATION_ID, alertNotification)
-                            }
-
-                            // DUMP ALERT: price LESS THAN OR EQUAL TO target
-                            if (dumpTarget > 0 && price <= dumpTarget && !dumpTriggered) {
-                                // Mark as triggered
-                                prefs.edit().putBoolean(Prefs.DUMP_TRIGGERED, true).apply()
-
-                                // Play Dump Sound
-                                playAlertSound(isPump = false)
-
-                                // Show Notification
-                                val alertNotification = createAlertNotification(
-                                    "DUMPING ALERT! BTC: ${BtcPrice.formatUsd(price)}",
-                                    isPump = false
-                                )
-                                manager.notify(ALERT_NOTIFICATION_ID, alertNotification)
-                            }
-
-                            // Reset triggers when price moves away from thresholds
-                            if (pumpTarget > 0 && price < pumpTarget * 0.99 && pumpTriggered) {
-                                prefs.edit().putBoolean(Prefs.PUMP_TRIGGERED, false).apply()
-                            }
-                            if (dumpTarget > 0 && price > dumpTarget * 1.01 && dumpTriggered) {
-                                prefs.edit().putBoolean(Prefs.DUMP_TRIGGERED, false).apply()
-                            }
-                        }
+                        checkAlert(isPump = true, price = price)
+                        checkAlert(isPump = false, price = price)
                     } else {
                         // Price fetch failed - retain previous price in notification
                         if (lastSuccessfulPrice != null) {
@@ -235,6 +138,40 @@ class BitcoinService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    private fun checkAlert(isPump: Boolean, price: Double) {
+        val prefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
+        val triggeredKey = if (isPump) Prefs.PUMP_TRIGGERED else Prefs.DUMP_TRIGGERED
+
+        val result = PriceAlert.check(
+            isPump = isPump,
+            target = prefs.getFloat(if (isPump) Prefs.PUMP_TARGET else Prefs.DUMP_TARGET, 0f),
+            targetIsSats = prefs.getBoolean(
+                if (isPump) Prefs.PUMP_IS_BITCOIN_MODE else Prefs.DUMP_IS_BITCOIN_MODE, false
+            ),
+            triggered = prefs.getBoolean(triggeredKey, false),
+            price = price
+        )
+
+        when (result) {
+            PriceAlert.Result.FIRE -> {
+                prefs.edit().putBoolean(triggeredKey, true).apply()
+                playAlertSound(isPump)
+
+                // The text follows the unit on screen, the check above follows the target's unit
+                val priceText = if (prefs.getBoolean(Prefs.BITCOIN_STANDARD_MODE, false)) {
+                    "${String.format(Locale.US, "%,d", BtcPrice.satsPerDollar(price))} sats/$"
+                } else {
+                    "BTC: ${BtcPrice.formatUsd(price)}"
+                }
+                val label = if (isPump) "PUMPING ALERT!" else "DUMPING ALERT!"
+                val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                manager.notify(ALERT_NOTIFICATION_ID, createAlertNotification("$label $priceText", isPump))
+            }
+            PriceAlert.Result.REARM -> prefs.edit().putBoolean(triggeredKey, false).apply()
+            PriceAlert.Result.NONE -> {}
+        }
     }
 
     suspend fun fetchBitcoinPrice(): Double? = suspendCancellableCoroutine { continuation ->

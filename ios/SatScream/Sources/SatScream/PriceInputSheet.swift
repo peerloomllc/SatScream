@@ -69,6 +69,14 @@ struct PriceInputSheet: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
+
+                Text("Alerts can be late while SatScream is closed, because iOS decides when it may check the price. Adding the widget helps.")
+                .font(.system(size: 13))
+                .foregroundColor(colors.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
                 .padding(.bottom, 24)
             }
 

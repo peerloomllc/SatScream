@@ -1,31 +1,7 @@
 import Foundation
 import AVFoundation
-import UserNotifications
 import Combine
 import WidgetKit
-
-// Mirrors Android's SharedPreferences "BitcoinPrefs" keys exactly
-private enum Prefs {
-    static let suite             = "group.com.peerloomllc.satscream"  // App Group — shared with widget
-
-    static let welcomeShown      = "WELCOME_SHOWN"
-    static let darkMode          = "DARK_MODE"
-    static let lastPrice         = "LAST_PRICE"
-    static let lastUpdateTime    = "LAST_UPDATE_TIME"
-    static let btcStandardMode   = "BITCOIN_STANDARD_MODE"
-
-    static let pumpTarget        = "TARGET_PRICE_PUMP"
-    static let dumpTarget        = "TARGET_PRICE_DUMP"
-    static let pumpTriggered     = "PUMP_ALERT_TRIGGERED"
-    static let dumpTriggered     = "DUMP_ALERT_TRIGGERED"
-    static let pumpIsBitcoinMode = "PUMP_ALERT_IS_BITCOIN_MODE"
-    static let dumpIsBitcoinMode = "DUMP_ALERT_IS_BITCOIN_MODE"
-
-    static let customPumpAudioPath = "CUSTOM_PUMP_AUDIO_PATH"
-    static let customDumpAudioPath = "CUSTOM_DUMP_AUDIO_PATH"
-    static let customPumpAudioName = "CUSTOM_PUMP_AUDIO_NAME"
-    static let customDumpAudioName = "CUSTOM_DUMP_AUDIO_NAME"
-}
 
 @MainActor
 class BitcoinViewModel: ObservableObject {
@@ -92,7 +68,8 @@ class BitcoinViewModel: ObservableObject {
     }
 
     // MARK: - Timer
-    private func startPriceTimer() {
+    func startPriceTimer() {
+        guard timer == nil else { return }
         // Fetch immediately, then every 60 seconds (mirrors Android BitcoinService)
         Task { await fetchBitcoinPrice() }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -166,11 +143,11 @@ class BitcoinViewModel: ObservableObject {
         formattedPrice  = formatDisplay(price: price)
         lastUpdatedText = timeStr
 
+        // Check alerts before the widget reloads, so it doesn't send the same alert again
+        checkAlerts(price: price)
+
         // Reload widget so home screen price stays current
         WidgetCenter.shared.reloadAllTimelines()
-
-        // Check alerts
-        checkAlerts(price: price)
     }
 
     // MARK: - Display Formatting
@@ -197,65 +174,12 @@ class BitcoinViewModel: ObservableObject {
         return fmt.string(from: date)
     }
 
-    // MARK: - Alert Checking (mirrors BitcoinService logic exactly)
+    // MARK: - Alert Checking
     private func checkAlerts(price: Double) {
-        let pumpTarget = defaults.float(forKey: Prefs.pumpTarget)
-        let dumpTarget = defaults.float(forKey: Prefs.dumpTarget)
-        let pumpTriggered = defaults.bool(forKey: Prefs.pumpTriggered)
-        let dumpTriggered = defaults.bool(forKey: Prefs.dumpTriggered)
-
-        if isBitcoinStandardMode {
-            let satsPerDollar = 100_000_000.0 / price
-
-            // Pump: sats/$ <= target (BTC price going up)
-            if pumpTarget > 0 && satsPerDollar <= Double(pumpTarget) && !pumpTriggered {
-                defaults.set(true, forKey: Prefs.pumpTriggered)
-                self.pumpAlertTriggered = true
-                let sats = Int64(satsPerDollar)
-                sendAlertNotification(title: "PUMP ALERT!", body: "PUMPING! \(formatWithCommas(sats)) sats/$")
-                playAlertSound(isPump: true)
-            }
-            // Dump: sats/$ >= target (BTC price going down)
-            if dumpTarget > 0 && satsPerDollar >= Double(dumpTarget) && !dumpTriggered {
-                defaults.set(true, forKey: Prefs.dumpTriggered)
-                self.dumpAlertTriggered = true
-                let sats = Int64(satsPerDollar)
-                sendAlertNotification(title: "DUMP ALERT!", body: "DUMPING! \(formatWithCommas(sats)) sats/$")
-                playAlertSound(isPump: false)
-            }
-            // Reset when price moves away
-            if pumpTarget > 0 && satsPerDollar > Double(pumpTarget) * 1.01 && pumpTriggered {
-                defaults.set(false, forKey: Prefs.pumpTriggered)
-                self.pumpAlertTriggered = false
-            }
-            if dumpTarget > 0 && satsPerDollar < Double(dumpTarget) * 0.99 && dumpTriggered {
-                defaults.set(false, forKey: Prefs.dumpTriggered)
-                self.dumpAlertTriggered = false
-            }
-        } else {
-            // Fiat mode
-            if pumpTarget > 0 && price >= Double(pumpTarget) && !pumpTriggered {
-                defaults.set(true, forKey: Prefs.pumpTriggered)
-                self.pumpAlertTriggered = true
-                sendAlertNotification(title: "PUMP ALERT!", body: "PUMPING! BTC: $\(formatWithCommas(Int64(price)))")
-                playAlertSound(isPump: true)
-            }
-            if dumpTarget > 0 && price <= Double(dumpTarget) && !dumpTriggered {
-                defaults.set(true, forKey: Prefs.dumpTriggered)
-                self.dumpAlertTriggered = true
-                sendAlertNotification(title: "DUMP ALERT!", body: "DUMPING! BTC: $\(formatWithCommas(Int64(price)))")
-                playAlertSound(isPump: false)
-            }
-            if pumpTarget > 0 && price < Double(pumpTarget) * 0.99 && pumpTriggered {
-                defaults.set(false, forKey: Prefs.pumpTriggered)
-                self.pumpAlertTriggered = false
-            }
-            if dumpTarget > 0 && price > Double(dumpTarget) * 1.01 && dumpTriggered {
-                defaults.set(false, forKey: Prefs.dumpTriggered)
-                self.dumpAlertTriggered = false
-            }
+        for hit in PriceAlerts.check(price: price, defaults: defaults) {
+            Task { await PriceAlerts.notify(hit, sound: .default) }
+            playAlertSound(isPump: hit.isPump)
         }
-
         updateAlertStatusDisplay()
     }
 
@@ -389,21 +313,6 @@ class BitcoinViewModel: ObservableObject {
         // Repaint the home-screen widget so it tracks the app theme immediately, rather than
         // staying stale until the next price fetch.
         WidgetCenter.shared.reloadAllTimelines()
-    }
-
-    // MARK: - Notifications
-    private func sendAlertNotification(title: String, body: String) {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body  = body
-        content.sound = .default
-
-        let request = UNNotificationRequest(
-            identifier: UUID().uuidString,
-            content: content,
-            trigger: nil
-        )
-        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
 
     // MARK: - Audio
