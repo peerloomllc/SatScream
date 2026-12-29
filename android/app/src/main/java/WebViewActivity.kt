@@ -2,6 +2,7 @@ package com.peerloomllc.satscream
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -49,10 +50,13 @@ class WebViewActivity : AppCompatActivity() {
 
     override fun finish() {
         super.finish()
-        overrideActivityTransition(
-            OVERRIDE_TRANSITION_CLOSE,
-            android.R.anim.slide_in_left,
-            android.R.anim.slide_out_right
-        )
+        // Added in Android 14; older versions keep the default animation
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(
+                OVERRIDE_TRANSITION_CLOSE,
+                android.R.anim.slide_in_left,
+                android.R.anim.slide_out_right
+            )
+        }
     }
 }
