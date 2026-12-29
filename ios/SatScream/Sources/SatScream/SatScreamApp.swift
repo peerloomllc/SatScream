@@ -1,6 +1,7 @@
 import SwiftUI
 import BackgroundTasks
 import UserNotifications
+import WidgetKit
 
 // Delegate that allows notifications to show as banners even when app is foregrounded
 class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
@@ -26,6 +27,9 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 struct SatScreamApp: App {
     @StateObject private var viewModel = BitcoinViewModel()
     @AppStorage("WELCOME_SHOWN") private var welcomeShown = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    private static let refreshTaskID = "com.peerloomllc.satscream.pricerefresh"
 
     // Hold a strong reference so the delegate isn't deallocated
     private let notificationDelegate = NotificationDelegate()
@@ -36,11 +40,39 @@ struct SatScreamApp: App {
 
         // Register background refresh task
         BGTaskScheduler.shared.register(
-            forTaskWithIdentifier: "com.peerloomllc.satscream.pricerefresh",
+            forTaskWithIdentifier: Self.refreshTaskID,
             using: nil
         ) { task in
-            task.setTaskCompleted(success: true)
+            Self.refreshPrice(task)
         }
+    }
+
+    /// Asks iOS for a background price check when an alert is set. iOS decides when it runs.
+    private static func scheduleRefresh() {
+        guard let defaults = UserDefaults(suiteName: Prefs.suite),
+              defaults.float(forKey: Prefs.pumpTarget) > 0 || defaults.float(forKey: Prefs.dumpTarget) > 0
+        else { return }
+
+        let request = BGAppRefreshTaskRequest(identifier: refreshTaskID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            NSLog("[SatScream] background refresh not scheduled: \(error.localizedDescription)")
+        }
+    }
+
+    private static func refreshPrice(_ task: BGTask) {
+        scheduleRefresh()
+        let work = Task {
+            let price = await PriceFetcher.fetch()
+            if let price {
+                await PriceAlerts.handleBackgroundPrice(price)
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+            task.setTaskCompleted(success: price != nil)
+        }
+        task.expirationHandler = { work.cancel() }
     }
 
     var body: some Scene {
@@ -59,6 +91,15 @@ struct SatScreamApp: App {
                 UNUserNotificationCenter.current().requestAuthorization(
                     options: [.alert, .sound, .badge]
                 ) { _, _ in }
+            }
+            .onChange(of: scenePhase) { phase in
+                // In the background only the scheduled refresh checks alerts
+                if phase == .background {
+                    viewModel.stopTimer()
+                    Self.scheduleRefresh()
+                } else if phase == .active {
+                    viewModel.startPriceTimer()
+                }
             }
         }
     }

@@ -14,7 +14,7 @@ iPhone SE (2nd generation) running iOS 26.4.2.
 SatScream is a free, native iOS Bitcoin price utility built around several iOS-specific surfaces that a website cannot provide:
 
 - **Home Screen widget** (small, medium, and large families) showing the live BTC price, updated on a WidgetKit timeline.
-- **Local price alerts** — the user sets custom "pump" (up) and "dump" (down) targets; when the live price crosses a target, the app posts a local notification and plays an alert sound, even while backgrounded.
+- **Local price alerts** — the user sets custom "pump" (up) and "dump" (down) targets; when the live price crosses a target, the app posts a local notification with an alert sound. While the app is closed, the price is checked when the widget refreshes and in iOS background refresh. iOS schedules both, so these alerts can be late.
 - **Custom alert sounds** — users import their own audio for pump/dump alerts, stored locally on device.
 - **Two display modes** — tap the price to toggle between USD-per-BTC and sats-per-dollar.
 - **Manual dark mode.**
@@ -46,7 +46,7 @@ Paste into Resolution Center if rejected under 4.2 (Minimum Functionality).
 We appreciate the review and would like to clarify why SatScream's functionality depends on native iOS capabilities that are not possible as a website or web app:
 
 - It provides a **Home Screen widget** in three sizes (WidgetKit), rendering the live price directly on the user's Home Screen — something a website cannot do.
-- It delivers **local notifications** for user-defined price alerts, firing from background polling even when the app is closed.
+- It delivers **local notifications** for user-defined price alerts, also while the app is closed. The price is then checked when the widget refreshes and in iOS background refresh, so an alert can arrive late.
 - It plays **custom, user-imported alert sounds** stored locally on the device.
 - It offers an offline-capable, account-free native experience with manual dark mode and two display modes (USD and sats-per-dollar).
 
