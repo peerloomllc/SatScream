@@ -32,6 +32,7 @@
     <style name="SatScream.BottomSheet.Modal" parent="Widget.MaterialComponents.BottomSheet.Modal">
         <item name="backgroundTint">@color/background_main</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.SatScream.BottomSheet</item>
+        <item name="shouldRemoveExpandedCorners">false</item>
     </style>
 
     <!-- Pop-ups, see showPopup() -->
