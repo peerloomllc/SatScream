@@ -269,79 +269,96 @@
     <span class="eyebrow">Legal Document</span>
     <h1>Privacy<br><strong>Policy</strong></h1>
     <div class="meta-row">
-        Effective Date: <span>2025</span>
+        Effective Date: <span>December 29, 2026</span>
         &nbsp;&nbsp;·&nbsp;&nbsp;
-        Version: <span>1.0</span>
+        Version: <span>2.0</span>
     </div>
 </div>
 
 <main>
 
     <div class="section">
-        <h2>Overview</h2>
-        <p>SatScream is a simple Bitcoin price alert app. We believe in your right to privacy, which is why we built this app to operate entirely on your device without collecting, storing, or transmitting any personal information.</p>
+        <h2>In Short</h2>
+        <p>This policy covers the SatScream app for Android and iPhone.</p>
         <div class="callout">
-            <p>We don't collect your data. We don't track you. We don't sell anything about you. SatScream is just a Bitcoin price tracker — nothing more.</p>
+            <p>SatScream has no accounts, no ads and no tracking. We don't receive any data from the app. To show the Bitcoin price, the app asks CoinGecko or Coinbase for it, and they can see your IP address.</p>
         </div>
     </div>
 
     <div class="section">
-        <h2>Data We Do Not Collect</h2>
-        <p>SatScream does not collect, store, transmit, or share any of the following:</p>
+        <h2>What Stays on Your Phone</h2>
+        <p>The app saves the following on your phone and does not send it to us or anyone else:</p>
         <ul>
-            <li>Personal identifiers (name, email, phone number)</li>
-            <li>Location data</li>
-            <li>Device identifiers or advertising IDs</li>
-            <li>Usage analytics or behavioral data</li>
-            <li>Financial information</li>
-            <li>Contacts or camera data</li>
-            <li>Crash reports or diagnostics sent to us</li>
+            <li>Your price targets</li>
+            <li>Your settings, such as dark mode and alert sounds</li>
+            <li>A copy of any sound file you choose for your alerts</li>
+            <li>The last Bitcoin price and when it was fetched</li>
+        </ul>
+        <p>When you delete the app, this data is deleted from your phone too.</p>
+    </div>
+
+    <div class="section">
+        <h2>Backups</h2>
+        <ul>
+            <li><strong class="inline">Android</strong>: the app is left out of Google's cloud backup. If you copy your old phone to a new one, Android may copy the app's data straight to the new phone.</li>
+            <li><strong class="inline">iPhone</strong>: if you use iCloud Backup or back up to a computer, Apple may include the app's data in that backup, as it does for other apps. We can't see your backups.</li>
         </ul>
     </div>
 
     <div class="section">
-        <h2>What the App Does</h2>
-        <p>SatScream performs the following functions, all locally on your device:</p>
+        <h2>Who Sees Your Price Requests</h2>
+        <p>The app gets the Bitcoin price over the internet from:</p>
         <ul>
-            <li>Fetches Bitcoin price data from public APIs (CoinGecko and Coinbase)</li>
-            <li>Stores your alert targets, theme preference, and audio settings in local device storage</li>
-            <li>Plays audio alerts when your price targets are reached</li>
-            <li>Displays a home screen widget showing the current Bitcoin price</li>
-            <li>Sends local notifications when price alerts are triggered</li>
+            <li>CoinGecko, <a href="https://www.coingecko.com/en/privacy" target="_blank">privacy policy</a></li>
+            <li>Coinbase, <a href="https://www.coinbase.com/legal/privacy" target="_blank">privacy policy</a>, only when CoinGecko does not answer</li>
         </ul>
-        <p>All preferences and settings are stored locally using Android SharedPreferences. This data never leaves your device.</p>
+        <p>Like any website you visit, they see your IP address, the time of the request and basic technical details that come with it. The app does not send your targets, settings or anything else about you.</p>
+        <p>How often the app asks for the price:</p>
+        <ul>
+            <li><strong class="inline">Android</strong>: about once a minute while the app is open, a target is set or a widget is on your home screen. While the phone sleeps this happens less often. Without a target or widget, the app stops asking when you leave it. You can also tap Stop in the price notification.</li>
+            <li><strong class="inline">iPhone</strong>: about once a minute while the app is open. While it is closed, iOS decides when the widget and the alerts may check the price.</li>
+        </ul>
     </div>
 
     <div class="section">
-        <h2>Internet Access</h2>
-        <p>SatScream requires internet access solely to fetch the current Bitcoin price from public APIs. Requests are made to:</p>
+        <h2>Permissions on Android</h2>
         <ul>
-            <li>CoinGecko — <a href="https://api.coingecko.com" target="_blank">api.coingecko.com</a></li>
-            <li>Coinbase — <a href="https://api.coinbase.com" target="_blank">api.coinbase.com</a></li>
+            <li><strong class="inline">Internet</strong>: to get the Bitcoin price</li>
+            <li><strong class="inline">Notifications</strong>: to show your price alerts and the current price</li>
+            <li><strong class="inline">Run in the background</strong>: to check the price while the app is closed</li>
+            <li><strong class="inline">Start after a restart</strong>: to go on checking your targets after the phone restarts</li>
+            <li><strong class="inline">Keep the phone awake</strong>: for the few seconds of a price check or alert sound while the phone sleeps</li>
         </ul>
-        <p>These are public, unauthenticated endpoints. No personal data is sent in these requests. We encourage you to review the privacy policies of these third-party services.</p>
+        <p>The app has no access to your files, contacts, location, camera or microphone. If you choose your own alert sound, the app only gets the file you pick.</p>
     </div>
 
     <div class="section">
-        <h2>Permissions Explained</h2>
-        <p>SatScream requests the following Android permissions:</p>
+        <h2>Permissions on iPhone</h2>
         <ul>
-            <li><strong class="inline">INTERNET</strong> — Required to fetch Bitcoin price data from public APIs</li>
-            <li><strong class="inline">POST_NOTIFICATIONS</strong> — Required to send price alert notifications when your targets are hit</li>
-            <li><strong class="inline">FOREGROUND_SERVICE</strong> — Required to run the background price monitoring service</li>
-            <li><strong class="inline">READ_EXTERNAL_STORAGE</strong> — Required only if you choose to select a custom audio file for alerts</li>
+            <li><strong class="inline">Notifications</strong>: to show your price alerts. The app asks for this and you can say no.</li>
+            <li><strong class="inline">Background App Refresh</strong>: to check your targets while the app is closed. You can turn this off in the iPhone settings.</li>
         </ul>
-        <p>None of these permissions are used to collect or transmit personal data.</p>
+        <p>The app has no access to your contacts, photos, location, camera or microphone. If you choose your own alert sound, the app only gets the file you pick.</p>
     </div>
 
     <div class="section">
-        <h2>Children's Privacy</h2>
-        <p>SatScream is not directed at children under the age of 13. We do not knowingly collect personal information from children. Since we collect no personal data from any user, this applies equally to all age groups.</p>
+        <h2>Links and Donations</h2>
+        <p>Links in the app open in your browser or in your own Lightning wallet, and only when you tap them. The privacy policies of those websites and wallets then apply. SatScream does not handle payments and does not know whether you donated.</p>
+    </div>
+
+    <div class="section">
+        <h2>App Stores</h2>
+        <p>Google and Apple may show us general figures about the app, such as the number of downloads and crashes. These figures come from the store and not from SatScream, and they don't tell us who you are.</p>
+    </div>
+
+    <div class="section">
+        <h2>Children</h2>
+        <p>SatScream does not collect personal information from anyone, including children.</p>
     </div>
 
     <div class="section">
         <h2>Changes to This Policy</h2>
-        <p>If we make material changes to this privacy policy, we will update the effective date at the top of this document. Continued use of SatScream after any changes constitutes acceptance of the updated policy.</p>
+        <p>If we change this policy, we post the new version here and update the date at the top.</p>
     </div>
 
     <div class="section">
@@ -353,18 +370,10 @@
         </div>
     </div>
 
-    <div class="section">
-        <h2>Philosophy</h2>
-        <p>Bitcoin is built on the principle of self-sovereignty. SatScream is built on the same principle — your device, your data, your alerts.</p>
-        <div class="callout">
-            <p>Stay humble, stack sats. ⚡</p>
-        </div>
-    </div>
-
 </main>
 
 <footer>
-    <p>© 2025 <span>SatScream</span> &nbsp;·&nbsp; No data collected. <span>Ever.</span></p>
+    <p>© 2025-2026 <span>SatScream</span></p>
 </footer>
 
 </body>
