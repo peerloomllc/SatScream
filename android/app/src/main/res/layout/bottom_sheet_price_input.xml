@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -37,13 +37,17 @@
         <TextView
             android:id="@+id/tvPriceInput"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="72dp"
             android:text="@string/price_input_default"
+            android:maxLines="1"
             android:textSize="32sp"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="16sp"
+            app:autoSizeMaxTextSize="32sp"
+            android:accessibilityLiveRegion="polite"
             android:textColor="@color/text_primary"
             android:fontFamily="sans-serif-thin"
             android:gravity="center"
-            android:minHeight="50dp"
             android:layout_marginBottom="16dp"
             android:background="@color/input_field_surface"
             android:padding="12dp"/>
@@ -73,7 +77,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -93,7 +97,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -113,7 +117,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -134,7 +138,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -154,7 +158,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -174,7 +178,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -195,7 +199,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -215,7 +219,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -235,13 +239,14 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
             <!-- Row 4: Clear, 0, Backspace -->
             <Button
                 android:id="@+id/btnClear"
+                android:contentDescription="@string/desc_clear"
                 android:layout_width="0dp"
                 android:layout_height="64dp"
                 android:layout_columnWeight="1"
@@ -256,7 +261,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -276,12 +281,13 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
             <Button
                 android:id="@+id/btnBackspace"
+                android:contentDescription="@string/desc_backspace"
                 android:layout_width="0dp"
                 android:layout_height="64dp"
                 android:layout_columnWeight="1"
@@ -296,7 +302,7 @@
                 android:minWidth="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -304,6 +310,7 @@
 
         <!-- Action Buttons -->
         <LinearLayout
+            android:id="@+id/llSheetButtons"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
@@ -319,7 +326,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:backgroundTint="@color/input_field_surface"
                 android:layout_marginEnd="8dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"
                 style="?attr/materialButtonOutlinedStyle"/>
 
@@ -334,11 +341,26 @@
                 android:fontFamily="sans-serif-medium"
                 android:backgroundTint="@color/text_primary"
                 android:layout_marginStart="8dp"
-                app:cornerRadius="100dp"
+                app:cornerRadius="28dp"
                 android:stateListAnimator="@animator/btn_press_scale"/>
 
         </LinearLayout>
 
+        <!-- Shown only when a target is set -->
+        <Button
+            android:id="@+id/btnRemoveAlert"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_remove_alert"
+            android:textSize="16sp"
+            android:textColor="@color/text_primary"
+            android:fontFamily="sans-serif-medium"
+            android:backgroundTint="@color/input_field_surface"
+            app:cornerRadius="28dp"
+            android:stateListAnimator="@animator/btn_press_scale"
+            android:visibility="gone"
+            style="?attr/materialButtonOutlinedStyle"/>
+
     </LinearLayout>
 
-</ScrollView>
+</androidx.core.widget.NestedScrollView>

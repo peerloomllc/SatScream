@@ -27,7 +27,7 @@ There is no meaningful test suite - only the default template `junit`/Espresso s
 
 ### Architecture
 
-**The Android UI is the traditional View system (XML layouts + `AppCompatActivity` + `findViewById`) - there is no Jetpack Compose** (it was removed; add UI as XML layouts under `android/app/src/main/res/layout/`, not `@Composable`s).
+**The Android UI is the traditional View system (XML layouts + `AppCompatActivity` + `findViewById`) - there is no Jetpack Compose** (it was removed; add UI as XML layouts under `android/app/src/main/res/layout/`, not `@Composable`s). Every message is a centered pop-up from `showPopup` (`Ui.kt`), never a toast.
 
 **`BitcoinService` is the heart of the app.** A foreground service (`foregroundServiceType=specialUse`, `START_STICKY`) running a coroutine loop that polls the price every 60 seconds via OkHttp:
 - It runs only while `isNeeded()`: a target is set, a widget is placed or `MainActivity` is showing, and "Stop" was not tapped (`Prefs.STOPPED`, cleared when the app opens or a target is set). Start it with `startIfNeeded`/`resume`. After removing a reason to run, call `stopIfNotNeeded`.
@@ -37,6 +37,7 @@ There is no meaningful test suite - only the default template `junit`/Espresso s
 - On each successful fetch it writes price + time (`LAST_UPDATE_AT`, epoch ms) to SharedPreferences, refreshes the ongoing notification, updates widgets and evaluates alert thresholds.
 - Alert sound plays via `MediaPlayer` (custom file from internal storage, else `pump.wav`/`dump.wav` from assets). The alert NotificationChannel is deliberately silent (`setSound(null, null)`) so the custom sound isn't doubled. Players self-release on completion (`newSelfReleasingPlayer`).
 - By default the sound follows silent mode and Do Not Disturb (`phoneAllowsSound`). With `Prefs.SOUND_ALWAYS_ON` it plays as an alarm. People who had the app before this get one message (`Prefs.SOUND_NOTICE_SHOWN`).
+- The target sheet refuses a target the price has already passed. Without a price, or with one older than 15 minutes, it saves the target and says so.
 - A price older than 15 minutes (`BtcPrice.isOld`) shows its age in the app and is dimmed with a time in the widget.
 
 **SharedPreferences (file `Prefs.FILE` = `"BitcoinPrefs"`, `MODE_PRIVATE`) is the single source of truth and the de-facto IPC bus** between the service, activities, and the widget. No database, ViewModel, or bound-service IPC. Consequences:
@@ -46,10 +47,10 @@ There is no meaningful test suite - only the default template `junit`/Espresso s
 
 **Pricing/formatting lives in the `BtcPrice` object** (`BtcPrice.kt`): `formatUsd`, `satsPerDollar`, `formatSatsPerDollar`, and `SATS_PER_BTC`. Use it instead of re-deriving `100_000_000 / price` or re-formatting.
 
-**Two display/alert modes, toggled by tapping the price (`tvPrice`):**
+**Two display/alert modes, switched with the "$ / sats" switch or a tap on the price (`setBitcoinStandardMode`):**
 - *Fiat mode* - USD per BTC. Pump = price ≥ target; dump = price ≤ target.
 - *Bitcoin Standard mode* (`Prefs.BITCOIN_STANDARD_MODE`) - sats per dollar = `100_000_000 / price`. **The comparison inverts:** pump = sats/$ ≤ target (BTC up), dump = sats/$ ≥ target (BTC down).
-- Alerts remember the mode they were set in (`*_IS_BITCOIN_MODE`). `PriceAlert.check` compares each target in that unit, whatever mode is on screen, and the status text converts when the user switches modes (see `MainActivity.formatAlertTarget`). "Triggered" flags latch and reset with a ±1% hysteresis band. The firing logic (`PriceAlert`, called by `BitcoinService`) and display logic (`MainActivity.renderAlertStatus`) are separate paths over the same prefs - keep them consistent.
+- Alerts remember the mode they were set in (`*_IS_BITCOIN_MODE`). `PriceAlert.check` compares each target in that unit, whatever mode is on screen, and the status text converts when the user switches modes (see `MainActivity.targetInShownUnit`). "Triggered" flags latch and reset with a ±1% hysteresis band. The firing logic (`PriceAlert`, called by `BitcoinService`) and display logic (`MainActivity.renderAlertStatus`) are separate paths over the same prefs - keep them consistent.
 
 **Activity map** (`android/app/src/main/AndroidManifest.xml`): `WelcomeActivity` (first launch, gated by `Prefs.WELCOME_SHOWN`) → `MainActivity` (price, toggles, numeric bottom-sheet for targets) ; `AudioSettingsActivity` (custom alert sounds, copies into `filesDir`, ≤10 MB / ≤5 s, all I/O off the main thread) ; `AboutActivity` → `WebViewActivity` (loads bundled `assets/use-lightning-network-modified.html`, not remote) ; `BootReceiver` (restarts the service after `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`) ; `WidgetSetupActivity` (no screen, starts the service when a widget is placed).
 
@@ -59,7 +60,7 @@ Dark mode is a manual app preference (`Prefs.DARK_MODE` + `AppCompatDelegate.set
 
 ## iOS (`ios/`)
 
-Swift Package at `ios/SatScream/` (`Package.swift`), built/run with [`xtool`](https://github.com/xtool-org/xtool) - see `ios/SatScream/xtool.yml`. App sources under `Sources/SatScream/`, the home-screen widget under `Sources/SatScreamWidget/`. `PriceAlerts.swift` (preference keys, alert check, notification, price fetch) is compiled into both; the widget's copy is a symlink. While the app is closed, alerts are checked by the widget refresh and by the `BGAppRefreshTask` in `SatScreamApp.swift`, both on iOS's schedule. Custom sounds are saved as 16-bit CAF in `Library/Sounds` of the App Group (`CustomSound`), where a notification can find them by name. Never save the full path, because iOS can move the folder on an update. The `xtool/SatScream.app` build artifact is gitignored.
+Swift Package at `ios/SatScream/` (`Package.swift`), built/run with [`xtool`](https://github.com/xtool-org/xtool) - see `ios/SatScream/xtool.yml`. `Popup.swift` is the pop-up for every message, `appFont` and `filledButton`/`outlinedButton` in `AppTheme.swift` follow the text size of the iPhone. App sources under `Sources/SatScream/`, the home-screen widget under `Sources/SatScreamWidget/`. `PriceAlerts.swift` (preference keys, alert check, notification, price fetch) is compiled into both; the widget's copy is a symlink. While the app is closed, alerts are checked by the widget refresh and by the `BGAppRefreshTask` in `SatScreamApp.swift`, both on iOS's schedule. Custom sounds are saved as 16-bit CAF in `Library/Sounds` of the App Group (`CustomSound`), where a notification can find them by name. Never save the full path, because iOS can move the folder on an update. The `xtool/SatScream.app` build artifact is gitignored.
 
 Per the project's device workflow, iOS builds happen on the mac-mini and install to the USB-connected iPhone.
 

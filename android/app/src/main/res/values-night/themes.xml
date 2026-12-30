@@ -2,5 +2,6 @@
     <!-- Application theme -->
     <style name="Theme.SatScream" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- Night-specific overrides (optional) -->
+        <item name="textAppearanceButton">@style/TextAppearance.SatScream.Button</item>
     </style>
 </resources>

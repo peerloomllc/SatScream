@@ -18,7 +18,7 @@ Tired of boring notification sounds? Upload your own audio files for pump and du
 Add a home screen widget to always see the current Bitcoin price at a glance.
 
 🌓 THEME SUPPORT:
-Beautiful light and dark modes that match your system preferences.
+Light and dark mode. The app starts in light mode, and the button at the bottom of the screen switches it.
 
 ✨ OPEN SOURCE & PRIVACY FOCUSED:
 No data collection, no analytics, no nonsense. Just Bitcoin price alerts.

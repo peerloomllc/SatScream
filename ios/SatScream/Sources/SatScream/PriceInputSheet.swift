@@ -3,98 +3,105 @@ import SwiftUI
 struct PriceInputSheet: View {
     @EnvironmentObject var viewModel: BitcoinViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let isPump: Bool
+    /// The message for the main screen after the sheet has closed
+    let onDone: (Popup) -> Void
 
+    // Starts with the saved target. The first digit typed replaces it.
+    @State private var savedInput = ""
     @State private var currentInput = ""
-    @State private var toastMessage: String? = nil
+    @State private var replaceOnDigit = true
+    @State private var popup: Popup? = nil
 
     private var colors: AppColors { AppColors(isDark: viewModel.isDarkMode) }
-    private var title: String { isPump ? "Set Pump Alert" : "Set Dump Alert" }
+    private var hasTarget: Bool { !savedInput.isEmpty }
+    private var title: String { "\(hasTarget ? "Change" : "Set") \(isPump ? "Pump" : "Dump") Alert" }
 
     var body: some View {
         ZStack {
             colors.background.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                // Title
-                Text(title)
-                .font(.system(size: 18, weight: .medium))
-                .foregroundColor(colors.textPrimary)
-                .padding(.top, 20)
-                .padding(.bottom, 12)
+            ScrollView {
+                VStack(spacing: 0) {
+                    // Title
+                    Text(title)
+                    .appFont(18, .medium)
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(colors.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 20)
+                    .padding(.bottom, 12)
 
-                // Price display
-                Text(viewModel.formatInputDisplay(currentInput))
-                .font(.system(size: 32, weight: .thin))
-                .foregroundColor(colors.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(colors.inputSurface)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                    // Price display
+                    Text(viewModel.formatInputDisplay(currentInput))
+                    .appFont(32, .thin)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .foregroundColor(colors.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(colors.inputSurface)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
 
-                // Numpad
-                numpad
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                    // Numpad
+                    numpad
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
 
-                // Action buttons
-                HStack(spacing: 16) {
-                    Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        dismiss()
-                    } label: {
-                        Text("Cancel")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(colors.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(colors.inputSurface)
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(colors.textPrimary.opacity(0.3), lineWidth: 1))
+                    // Action buttons side by side, below each other when the text is very large
+                    let layout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 12))
+                        : AnyLayout(HStackLayout(spacing: 16))
+                    layout {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            dismiss()
+                        } label: {
+                            Text("Cancel").outlinedButton(colors)
+                        }
+                        .buttonStyle(PressableButtonStyle())
+
+                        Button {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            createAlert()
+                        } label: {
+                            Text(hasTarget ? "Save" : "Create Alert").filledButton(colors)
+                        }
+                        .buttonStyle(PressableButtonStyle())
                     }
-                    .buttonStyle(PressableButtonStyle())
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
 
-                    Button {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        createAlert()
-                    } label: {
-                        Text("Create Alert")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(colors.btnText)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(colors.textPrimary)
-                        .clipShape(Capsule())
+                    if hasTarget {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            removeAlert()
+                        } label: {
+                            Text("Remove alert").outlinedButton(colors)
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
                     }
-                    .buttonStyle(PressableButtonStyle())
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
 
-                Text("Alerts can be late while SatScream is closed, because iOS decides when it may check the price. Adding the widget helps.")
-                .font(.system(size: 13))
-                .foregroundColor(colors.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
-            }
-
-            // Toast
-            if let msg = toastMessage {
-                VStack {
-                    Spacer()
-                    Text(msg)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(Color.black.opacity(0.75))
-                    .cornerRadius(20)
-                    .padding(.bottom, 40)
+                    Text("Alerts can be late while SatScream is closed, because iOS decides when it may check the price. Adding the widget helps.")
+                    .appFont(14)
+                    .foregroundColor(colors.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 12)
+                    .padding(.bottom, 24)
                 }
-                .transition(.opacity)
             }
+        }
+        .popup($popup, colors: colors)
+        .onAppear {
+            savedInput = viewModel.savedTarget(isPump: isPump).map(String.init) ?? ""
+            currentInput = savedInput
         }
     }
 
@@ -116,7 +123,7 @@ struct PriceInputSheet: View {
                             handleKey(key)
                         } label: {
                             Text(key)
-                            .font(.system(size: 22, weight: key == "C" || key == "⌫" ? .medium : .light))
+                            .appFont(22, key == "C" || key == "⌫" ? .medium : .light)
                             .foregroundColor(colors.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: 64)
                             .background(colors.inputSurface)
@@ -124,6 +131,7 @@ struct PriceInputSheet: View {
                             .overlay(Capsule().stroke(colors.textPrimary.opacity(0.2), lineWidth: 1))
                         }
                         .buttonStyle(PressableButtonStyle())
+                        .accessibilityLabel(key == "C" ? "Clear" : key == "⌫" ? "Delete last digit" : key)
                     }
                 }
             }
@@ -137,39 +145,51 @@ struct PriceInputSheet: View {
         case "⌫":
             if !currentInput.isEmpty { currentInput.removeLast() }
         default:
+            if replaceOnDigit { currentInput = "" }
             if currentInput.count < 10 { currentInput += key }
         }
+        replaceOnDigit = false
     }
 
     private func createAlert() {
-        if currentInput.isEmpty {
-            // Empty input = clear the alert
-            if isPump { viewModel.clearPumpAlert() } else { viewModel.clearDumpAlert() }
-            let msg = isPump ? "Pump alert cleared" : "Dump alert cleared"
-            showToast(msg)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { dismiss() }
-            return
-        }
-
         guard let target = Float(currentInput), target > 0 else {
-            showToast("Please enter a valid price > $0")
+            popup = Popup(title: "No price entered", message: "Type the price for your alert first.")
             return
         }
 
-        if isPump {
-            viewModel.setPumpAlert(value: target)
-            showToast("Pump Alert Set!")
-        } else {
-            viewModel.setDumpAlert(value: target)
-            showToast("Dump Alert Set!")
+        // Not changed: the target stays exactly as it was typed, in its own unit
+        let alreadyFired = isPump ? viewModel.pumpAlertTriggered : viewModel.dumpAlertTriggered
+        if currentInput == savedInput && !alreadyFired {
+            dismiss()
+            return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { dismiss() }
+
+        let isSats = viewModel.isBitcoinStandardMode
+        // Sats per dollar falls when BTC rises
+        let whenAbove = isPump != isSats
+        let price = viewModel.recentPrice
+
+        if let price, PriceAlerts.isHit(isPump: isPump, target: Double(target), targetIsSats: isSats, price: price) {
+            popup = Popup(
+                title: "Price already reached",
+                message: "\(isSats ? "The price is" : "Bitcoin is at") \(viewModel.formatPrice(price)). Choose a \(isPump ? "pump" : "dump") target \(whenAbove ? "above" : "below") that."
+            )
+            return
+        }
+
+        if isPump { viewModel.setPumpAlert(value: target) } else { viewModel.setDumpAlert(value: target) }
+
+        var message = "You get an alert when the price reaches \(viewModel.formatTarget(Int64(target))) or \(whenAbove ? "more" : "less")."
+        if price == nil {
+            message += "\n\nThere is no current price right now. If your target has already been passed, the alert comes with the next price."
+        }
+        dismiss()
+        onDone(Popup(title: isPump ? "Pump alert set" : "Dump alert set", message: message))
     }
 
-    private func showToast(_ message: String) {
-        withAnimation { toastMessage = message }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            withAnimation { toastMessage = nil }
-        }
+    private func removeAlert() {
+        if isPump { viewModel.clearPumpAlert() } else { viewModel.clearDumpAlert() }
+        dismiss()
+        onDone(Popup(title: isPump ? "Pump alert removed" : "Dump alert removed"))
     }
 }

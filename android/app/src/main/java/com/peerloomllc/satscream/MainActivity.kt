@@ -7,6 +7,7 @@ import android.app.ActivityOptions
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.Paint
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
@@ -15,14 +16,17 @@ import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.button.MaterialButtonToggleGroup
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,6 +40,7 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvPrice: TextView
+    private lateinit var unitSwitch: MaterialButtonToggleGroup
     private lateinit var tvLastUpdated: TextView
     private lateinit var btnDarkMode: ImageButton
     private lateinit var btnWidgetBg: ImageButton
@@ -119,6 +124,7 @@ class MainActivity : AppCompatActivity() {
 
         // Initialize all views
         tvPrice = findViewById(R.id.tvPrice)
+        unitSwitch = findViewById(R.id.unitSwitch)
         tvLastUpdated = findViewById(R.id.tvLastUpdated)
         btnDarkMode = findViewById(R.id.btnDarkMode)
         btnWidgetBg = findViewById(R.id.btnWidgetBg)
@@ -137,10 +143,12 @@ class MainActivity : AppCompatActivity() {
         // Load Bitcoin Standard mode preference
         isBitcoinStandardMode = sharedPrefs.getBoolean(Prefs.BITCOIN_STANDARD_MODE, false)
 
-        // Setup Bitcoin Standard mode toggle on tvPrice click
-        tvPrice.setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-            toggleBitcoinStandardMode()
+        setupUnitSwitch()
+        findViewById<LinearLayout>(R.id.llAlertButtons).stackIfTextIsLarge()
+
+        findViewById<TextView>(R.id.tvPoweredBy).apply {
+            paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+            setOnClickListener { openWebsite(COINGECKO_URL) }
         }
 
         // Setup Dark Mode toggle (after views are initialized)
@@ -212,7 +220,7 @@ class MainActivity : AppCompatActivity() {
 
         // A dimmed icon hints "see-through"; full opacity hints a solid themed container.
         fun reflectState(transparent: Boolean) {
-            btnWidgetBg.alpha = if (transparent) 0.5f else 1.0f
+            btnWidgetBg.alpha = if (transparent) 0.7f else 1.0f
         }
         reflectState(sharedPrefs.getBoolean(Prefs.WIDGET_TRANSPARENT, false))
 
@@ -226,11 +234,7 @@ class MainActivity : AppCompatActivity() {
             // Repaint widgets with the new background
             BitcoinWidget.updateAllWidgets(this)
 
-            Toast.makeText(
-                this,
-                if (newTransparent) R.string.widget_bg_transparent else R.string.widget_bg_theme,
-                Toast.LENGTH_SHORT
-            ).show()
+            showPopup(getString(if (newTransparent) R.string.widget_bg_transparent else R.string.widget_bg_theme))
         }
     }
 
@@ -262,26 +266,33 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun toggleBitcoinStandardMode() {
-        isBitcoinStandardMode = !isBitcoinStandardMode
-
-        // Save preference
-        val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
-        sharedPrefs.edit {
-            putBoolean(Prefs.BITCOIN_STANDARD_MODE, isBitcoinStandardMode)
+    /** The switch and a tap on the price do the same: show dollars or sats per dollar. */
+    private fun setupUnitSwitch() {
+        tvPrice.contentDescription = getString(R.string.desc_price_content, getString(R.string.loading))
+        ViewCompat.replaceAccessibilityAction(
+            tvPrice, AccessibilityActionCompat.ACTION_CLICK, getString(R.string.desc_switch_unit), null
+        )
+        tvPrice.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            setBitcoinStandardMode(!isBitcoinStandardMode)
         }
 
+        unitSwitch.check(if (isBitcoinStandardMode) R.id.btnUnitSats else R.id.btnUnitDollars)
+        unitSwitch.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) setBitcoinStandardMode(checkedId == R.id.btnUnitSats)
+        }
+    }
+
+    private fun setBitcoinStandardMode(on: Boolean) {
+        if (on == isBitcoinStandardMode) return
+        isBitcoinStandardMode = on
+        unitSwitch.check(if (on) R.id.btnUnitSats else R.id.btnUnitDollars)
+
+        // Save preference
+        getSharedPreferences(Prefs.FILE, MODE_PRIVATE).edit { putBoolean(Prefs.BITCOIN_STANDARD_MODE, on) }
 
         // Update widget with new mode
         BitcoinWidget.updateAllWidgets(this)
-
-        // Show toast
-        val message = if (isBitcoinStandardMode) {
-            "Bitcoin Standard Mode engaged"
-        } else {
-            "Fiat Mode engaged"
-        }
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
         // Update display with current price
         currentPrice?.let { price ->
@@ -304,36 +315,19 @@ class MainActivity : AppCompatActivity() {
             }
             BitcoinService.cancelSoundNotice(this)
         }
-        MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_SatScream_Dialog)
-            .setTitle(R.string.sound_notice_title)
-            .setMessage(R.string.sound_notice_message)
-            .setPositiveButton(R.string.sound_follow_silent) { _, _ -> choose(alwaysOn = false) }
-            .setNegativeButton(R.string.sound_always) { _, _ -> choose(alwaysOn = true) }
-            .setCancelable(false)
-            .show()
+        showPopup(
+            title = getString(R.string.sound_notice_title),
+            message = getString(R.string.sound_notice_message),
+            button = getString(R.string.sound_follow_silent),
+            onButton = { choose(alwaysOn = false) },
+            secondButton = getString(R.string.sound_always),
+            onSecondButton = { choose(alwaysOn = true) },
+            cancelable = false
+        )
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
-    @SuppressLint("SetTextI18n")
     private fun setupAlertUI() {
-        val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
-
-        // Load saved pump alert STATUS only
-        val savedPumpPrice = sharedPrefs.getFloat(Prefs.PUMP_TARGET, 0f)
-        if (savedPumpPrice > 0f) {
-            tvPumpAlertStatus.text = "Pump alert: ${BtcPrice.formatUsd(savedPumpPrice.toDouble())}"
-        } else {
-            tvPumpAlertStatus.text = "No pump alert set"
-        }
-
-        // Load saved dump alert STATUS only
-        val savedDumpPrice = sharedPrefs.getFloat(Prefs.DUMP_TARGET, 0f)
-        if (savedDumpPrice > 0f) {
-            tvDumpAlertStatus.text = "Dump alert: ${BtcPrice.formatUsd(savedDumpPrice.toDouble())}"
-        } else {
-            tvDumpAlertStatus.text = "No dump alert set"
-        }
-
         // Pump alert button - show bottom sheet
         btnSetPumpAlert.setOnClickListener { view ->
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -348,7 +342,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
-    @SuppressLint("SetTextI18n", "InflateParams")
+    @SuppressLint("InflateParams")
     private fun showPriceInputBottomSheet(isPump: Boolean) {
         // Custom theme rounds + colors the sheet's own surface (see themes.xml), so
         // no secondary background peeks out behind the rounded corners.
@@ -356,14 +350,38 @@ class MainActivity : AppCompatActivity() {
         val bottomSheetView = layoutInflater.inflate(R.layout.bottom_sheet_price_input, null)
         bottomSheetDialog.setContentView(bottomSheetView)
 
+        // Large text makes the sheet taller than the part that opens by default
+        bottomSheetDialog.behavior.skipCollapsed = true
+        bottomSheetDialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+
+        val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
+        val savedTarget = sharedPrefs.getFloat(if (isPump) Prefs.PUMP_TARGET else Prefs.DUMP_TARGET, 0f)
+        val savedIsSats = sharedPrefs.getBoolean(
+            if (isPump) Prefs.PUMP_IS_BITCOIN_MODE else Prefs.DUMP_IS_BITCOIN_MODE, false
+        )
+        val hasTarget = savedTarget > 0f
+
         // Set title based on alert type
         val tvTitle = bottomSheetView.findViewById<TextView>(R.id.tvBottomSheetTitle)
-        tvTitle.text = if (isPump) "Set Pump Alert" else "Set Dump Alert"
+        tvTitle.setText(
+            when {
+                hasTarget && isPump -> R.string.bottom_sheet_title_pump_change
+                hasTarget -> R.string.bottom_sheet_title_dump_change
+                isPump -> R.string.bottom_sheet_title_pump
+                else -> R.string.bottom_sheet_title_dump
+            }
+        )
 
         // Get views
         val tvPriceInput = bottomSheetView.findViewById<TextView>(R.id.tvPriceInput)
         val btnCreateAlert = bottomSheetView.findViewById<Button>(R.id.btnCreateAlert)
         val btnCancel = bottomSheetView.findViewById<Button>(R.id.btnCancel)
+        val btnRemoveAlert = bottomSheetView.findViewById<Button>(R.id.btnRemoveAlert)
+        bottomSheetView.findViewById<LinearLayout>(R.id.llSheetButtons).stackIfTextIsLarge()
+        if (hasTarget) {
+            btnCreateAlert.setText(R.string.btn_save)
+            btnRemoveAlert.visibility = View.VISIBLE
+        }
 
         // Number buttons
         val numberButtons = listOf(
@@ -382,10 +400,13 @@ class MainActivity : AppCompatActivity() {
         val btnBackspace = bottomSheetView.findViewById<Button>(R.id.btnBackspace)
         val btnClear = bottomSheetView.findViewById<Button>(R.id.btnClear)
 
-        // Track current input
-        var currentInput = ""
+        // Starts with the saved target. The first digit typed replaces it.
+        val savedInput = if (hasTarget) targetInShownUnit(savedTarget, savedIsSats).toString() else ""
+        var currentInput = savedInput
+        var replaceOnDigit = true
 
         // Update display
+        @SuppressLint("SetTextI18n")
         fun updateDisplay() {
             if (isBitcoinStandardMode) {
                 // Bitcoin Standard Mode: Show number with "/$" suffix
@@ -413,6 +434,8 @@ class MainActivity : AppCompatActivity() {
         numberButtons.forEachIndexed { index, button ->
             button.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                if (replaceOnDigit) currentInput = ""
+                replaceOnDigit = false
                 // Limit to 10 digits
                 if (currentInput.length < 10) {
                     currentInput += index.toString()
@@ -424,6 +447,7 @@ class MainActivity : AppCompatActivity() {
         // Backspace
         btnBackspace.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            replaceOnDigit = false
             if (currentInput.isNotEmpty()) {
                 currentInput = currentInput.dropLast(1)
                 updateDisplay()
@@ -443,73 +467,86 @@ class MainActivity : AppCompatActivity() {
             bottomSheetDialog.dismiss()
         }
 
-        // Create Alert
+        // Create or change the alert
         btnCreateAlert.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
 
-            val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
+            val target = currentInput.toFloatOrNull() ?: 0f
+            val price = recentPrice()
+            val alreadyFired = sharedPrefs.getBoolean(if (isPump) Prefs.PUMP_TRIGGERED else Prefs.DUMP_TRIGGERED, false)
+            when {
+                target <= 0f ->
+                    showPopup(getString(R.string.no_target_title), getString(R.string.no_target_message))
 
-            if (currentInput.isNotEmpty()) {
-                val targetPrice = currentInput.toFloatOrNull()
-                if (targetPrice != null && targetPrice > 0f) {
-                    if (isPump) {
-                        sharedPrefs.edit {
-                            putFloat(Prefs.PUMP_TARGET, targetPrice)
-                                .putBoolean(Prefs.PUMP_TRIGGERED, false)
-                                .putBoolean(Prefs.PUMP_IS_BITCOIN_MODE, isBitcoinStandardMode)
-                        }
+                // Not changed: the target stays exactly as it was typed, in its own unit
+                currentInput == savedInput && !alreadyFired -> bottomSheetDialog.dismiss()
 
-                        // Update display immediately
-                        if (isBitcoinStandardMode) {
-                            tvPumpAlertStatus.text = "Pump alert: ${targetPrice.toLong()} sats/$"
-                        } else {
-                            tvPumpAlertStatus.text = "Pump alert: ${BtcPrice.formatUsd(targetPrice.toDouble())}"
-                        }
-                        Toast.makeText(this, "Pump Alert Set!", Toast.LENGTH_SHORT).show()
-                    } else {
-                        sharedPrefs.edit {
-                            putFloat(Prefs.DUMP_TARGET, targetPrice)
-                                .putBoolean(Prefs.DUMP_TRIGGERED, false)
-                                .putBoolean(Prefs.DUMP_IS_BITCOIN_MODE, isBitcoinStandardMode)
-                        }
+                price != null && isTargetPassed(isPump, target, price) ->
+                    showPopup(
+                        getString(R.string.target_passed_title),
+                        getString(
+                            when {
+                                isBitcoinStandardMode && isPump -> R.string.pump_passed_sats
+                                isBitcoinStandardMode -> R.string.dump_passed_sats
+                                isPump -> R.string.pump_passed_dollars
+                                else -> R.string.dump_passed_dollars
+                            },
+                            formatPrice(price)
+                        )
+                    )
 
-                        // Update display immediately
-                        if (isBitcoinStandardMode) {
-                            tvDumpAlertStatus.text = "Dump alert: ${targetPrice.toLong()} sats/$"
-                        } else {
-                            tvDumpAlertStatus.text = "Dump alert: ${BtcPrice.formatUsd(targetPrice.toDouble())}"
-                        }
-                        Toast.makeText(this, "Dump Alert Set!", Toast.LENGTH_SHORT).show()
+                else -> {
+                    sharedPrefs.edit {
+                        putFloat(if (isPump) Prefs.PUMP_TARGET else Prefs.DUMP_TARGET, target)
+                        putBoolean(if (isPump) Prefs.PUMP_TRIGGERED else Prefs.DUMP_TRIGGERED, false)
+                        putBoolean(
+                            if (isPump) Prefs.PUMP_IS_BITCOIN_MODE else Prefs.DUMP_IS_BITCOIN_MODE,
+                            isBitcoinStandardMode
+                        )
                     }
+                    updateAlertStatusDisplays()
                     // "Stop" may have been tapped since the app was opened
                     BitcoinService.resume(this)
                     bottomSheetDialog.dismiss()
-                } else {
-                    Toast.makeText(this, "Please enter a valid price > $0", Toast.LENGTH_SHORT).show()
+
+                    // Sats per dollar falls when BTC rises
+                    val whenAbove = isPump != isBitcoinStandardMode
+                    val message = getString(
+                        if (whenAbove) R.string.alert_when_above else R.string.alert_when_below,
+                        formatInShownUnit(target.toLong())
+                    )
+                    showPopup(
+                        getString(if (isPump) R.string.pump_set_title else R.string.dump_set_title),
+                        if (price != null) message else message + "\n\n" + getString(R.string.alert_not_compared)
+                    )
                 }
-            } else {
-                // Empty input means clear the alert
-                if (isPump) {
-                    sharedPrefs.edit {
-                        remove(Prefs.PUMP_TARGET)
-                            .remove(Prefs.PUMP_TRIGGERED)
-                    }
-                    tvPumpAlertStatus.text = "No pump alert set"
-                    Toast.makeText(this, "Pump alert cleared", Toast.LENGTH_SHORT).show()
-                } else {
-                    sharedPrefs.edit {
-                        remove(Prefs.DUMP_TARGET)
-                            .remove(Prefs.DUMP_TRIGGERED)
-                    }
-                    tvDumpAlertStatus.text = "No dump alert set"
-                    Toast.makeText(this, "Dump alert cleared", Toast.LENGTH_SHORT).show()
-                }
-                bottomSheetDialog.dismiss()
             }
+        }
+
+        btnRemoveAlert.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            sharedPrefs.edit {
+                remove(if (isPump) Prefs.PUMP_TARGET else Prefs.DUMP_TARGET)
+                remove(if (isPump) Prefs.PUMP_TRIGGERED else Prefs.DUMP_TRIGGERED)
+            }
+            updateAlertStatusDisplays()
+            bottomSheetDialog.dismiss()
+            showPopup(getString(if (isPump) R.string.pump_removed_title else R.string.dump_removed_title))
         }
 
         bottomSheetDialog.show()
     }
+
+    /** The last price, or null when there is none or it is too old to compare a target with. */
+    private fun recentPrice(): Double? {
+        val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
+        val price = sharedPrefs.getFloat(Prefs.LAST_PRICE, 0f).toDouble()
+        return price.takeIf { it > 0 && !BtcPrice.isOld(sharedPrefs.getLong(Prefs.LAST_UPDATE_AT, 0L)) }
+    }
+
+    /** Whether a new target in the unit on screen would set off its alert right away. */
+    private fun isTargetPassed(isPump: Boolean, target: Float, price: Double): Boolean =
+        PriceAlert.check(isPump, target, isBitcoinStandardMode, triggered = false, price) == PriceAlert.Result.FIRE
 
     private fun loadPriceFromPrefs() {
         val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
@@ -527,10 +564,10 @@ class MainActivity : AppCompatActivity() {
             if (previousPrice != null && newPrice != previousPrice) {
                 flashPrice(up = newPrice > previousPrice)
             }
-
-            // Update alert status displays based on triggered state
-            updateAlertStatusDisplays()
         }
+
+        // Update alert status displays based on triggered state
+        updateAlertStatusDisplays()
     }
 
     @SuppressLint("SetTextI18n")
@@ -576,6 +613,14 @@ class MainActivity : AppCompatActivity() {
             // Fiat Mode: Show USD price
             BtcPrice.formatUsd(price)
         }
+        tvPrice.contentDescription = getString(
+            R.string.desc_price_content,
+            if (isBitcoinStandardMode) {
+                getString(R.string.desc_sats_per_dollar, String.format(Locale.US, "%,d", BtcPrice.satsPerDollar(price)))
+            } else {
+                tvPrice.text
+            }
+        )
     }
 
     override fun onStart() {
@@ -736,40 +781,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (triggered) {
-            val priceText = if (isBitcoinStandardMode) {
-                "${String.format(Locale.US, "%,d", BtcPrice.satsPerDollar(lastPrice.toDouble()))} sats/$"
-            } else {
-                BtcPrice.formatUsd(lastPrice.toDouble())
-            }
-            statusView.text = "${label.uppercase(Locale.US)} HIT: $priceText"
+            statusView.text = "${label.uppercase(Locale.US)} HIT: ${formatPrice(lastPrice.toDouble())}"
         } else {
-            statusView.text = "$label alert: ${formatAlertTarget(target, wasSetInBitcoinMode)}"
+            statusView.text = "$label alert: ${formatInShownUnit(targetInShownUnit(target, wasSetInBitcoinMode))}"
         }
     }
 
-    /**
-     * Formats a stored alert target for display in the current mode, converting it if the
-     * target was originally set in the other mode.
-     */
-    private fun formatAlertTarget(target: Float, wasSetInBitcoinMode: Boolean): String {
-        return if (isBitcoinStandardMode) {
-            if (wasSetInBitcoinMode) {
-                // Entered as sats/$ — display as-is
-                "${target.toLong()} sats/$"
-            } else {
-                // Entered as USD — convert to sats/$
-                "${String.format(Locale.US, "%,d", BtcPrice.satsPerDollar(target.toDouble()))} sats/$"
-            }
-        } else {
-            if (wasSetInBitcoinMode) {
-                // Entered as sats/$ — convert to USD
-                BtcPrice.formatUsd(BtcPrice.SATS_PER_BTC / target.toDouble())
-            } else {
-                // Entered as USD — display as-is
-                BtcPrice.formatUsd(target.toDouble())
-            }
-        }
-    }
+    /** A saved target in the unit on screen, converted if it was typed in the other one. */
+    private fun targetInShownUnit(target: Float, targetIsSats: Boolean): Long =
+        if (targetIsSats == isBitcoinStandardMode) target.toLong()
+        else (BtcPrice.SATS_PER_BTC / target).toLong()
+
+    private fun formatPrice(price: Double): String =
+        formatInShownUnit(if (isBitcoinStandardMode) BtcPrice.satsPerDollar(price) else price.toLong())
+
+    private fun formatInShownUnit(value: Long): String =
+        String.format(Locale.US, if (isBitcoinStandardMode) "%,d sats/$" else "$%,d", value)
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

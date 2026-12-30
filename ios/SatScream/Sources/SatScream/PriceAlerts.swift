@@ -77,10 +77,9 @@ enum PriceAlerts {
             let triggeredKey = isPump ? Prefs.pumpTriggered : Prefs.dumpTriggered
             let triggered    = defaults.bool(forKey: triggeredKey)
 
-            // Sats per dollar falls when BTC rises, so a pump target in sats is hit from above
             let value        = targetIsSats ? 100_000_000.0 / price : price
             let hitWhenAbove = isPump != targetIsSats
-            let hit          = hitWhenAbove ? value >= target : value <= target
+            let hit          = isHit(isPump: isPump, target: target, targetIsSats: targetIsSats, price: price)
             let movedAway    = hitWhenAbove ? value < target * 0.99 : value > target * 1.01
 
             if hit && !triggered {
@@ -92,6 +91,12 @@ enum PriceAlerts {
             }
             return nil
         }
+    }
+
+    /// Sats per dollar falls when BTC rises, so a pump target in sats is hit from above
+    static func isHit(isPump: Bool, target: Double, targetIsSats: Bool, price: Double) -> Bool {
+        let value = targetIsSats ? 100_000_000.0 / price : price
+        return isPump != targetIsSats ? value >= target : value <= target
     }
 
     static func notify(_ hit: Hit, sound: UNNotificationSound) async {

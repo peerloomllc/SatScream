@@ -11,7 +11,8 @@ struct AboutView: View {
     @State private var learnMoreOpacity = 0.0
     @State private var addressOpacity = 0.0
     @State private var showWebView = false
-    @State private var toastMessage: String? = nil
+    @State private var popup: Popup? = nil
+    @Environment(\.openURL) private var openURL
 
     private let lightningAddress = "peerloomllc@strike.me"
     private var colors: AppColors { AppColors(isDark: viewModel.isDarkMode) }
@@ -38,123 +39,127 @@ struct AboutView: View {
                         .foregroundColor(colors.textPrimary)
                         .frame(width: 48, height: 48)
                     }
+                    .accessibilityLabel("Close")
                     .padding(.leading, 16)
                     .padding(.top, 16)
                     Spacer()
                 }
 
-                Spacer()
+                // Centered content, scrolls when the text is large
+                GeometryReader { area in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            Text("Hey there, Pleb.")
+                            .appFont(20, .medium)
+                            .foregroundColor(colors.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .padding(.bottom, 16)
 
-                // Centered content
-                VStack(spacing: 0) {
-                    Text("Hey there, Pleb.")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(colors.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, 16)
-
-                    Text("Please consider donating if you receive value from this app.")
-                    .font(.system(size: 16, weight: .light))
-                    .foregroundColor(colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 4)
-
-                    Text("Stay humble, stack sats.")
-                    .font(.system(size: 16, weight: .light))
-                    .foregroundColor(colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, 24)
-
-                    // Donate button
-                    Button {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        openLightningWallet()
-                    } label: {
-                        Text("⚡ Donate ⚡")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(colors.btnText)
-                        .frame(width: 250, height: 48)
-                        .background(colors.textPrimary)
-                        .clipShape(Capsule())
-                    }
-                    .buttonStyle(PressableButtonStyle())
-
-                    // No wallet message (revealed on failed lightning open)
-                    if showNoWallet {
-                        Text("It looks like you may not have a compatible Bitcoin Lightning wallet installed. Consider installing one today.")
-                        .font(.system(size: 14))
-                        .foregroundColor(colors.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-                        .padding(.top, 16)
-                        .opacity(noWalletOpacity)
-                    }
-
-                    if showLearnMore {
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            showWebView = true
-                        } label: {
-                            Text("Learn more about Lightning wallets")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(colors.btnText)
-                            .frame(width: 250, height: 44)
-                            .background(colors.textPrimary)
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(PressableButtonStyle())
-                        .padding(.top, 12)
-                        .opacity(learnMoreOpacity)
-                    }
-
-                    if showLightningAddress {
-                        HStack(spacing: 0) {
-                            Text("Donations can be sent to\u{00a0}")
-                            .font(.system(size: 14))
+                            Text("Please consider donating if you receive value from this app.")
+                            .appFont(16)
                             .foregroundColor(colors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 4)
+
+                            Text("Stay humble, stack sats.")
+                            .appFont(16)
+                            .foregroundColor(colors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.bottom, 24)
+
+                            // Donate button
                             Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                UIPasteboard.general.string = lightningAddress
-                                showToast("Lightning address copied to clipboard")
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                openLightningWallet()
                             } label: {
-                                Text(lightningAddress)
-                                .font(.system(size: 14))
-                                .foregroundColor(colors.textPrimary)
-                                .underline()
+                                Text("⚡ Donate ⚡").filledButton(colors)
                             }
+                            .buttonStyle(PressableButtonStyle())
+                            .accessibilityLabel("Donate")
+                            .frame(maxWidth: 300)
+                            .padding(.horizontal, 24)
+
+                            // No wallet message (revealed on failed lightning open)
+                            if showNoWallet {
+                                Text("It looks like you may not have a compatible Bitcoin Lightning wallet installed. Consider installing one today.")
+                                .appFont(14)
+                                .foregroundColor(colors.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 24)
+                                .padding(.top, 16)
+                                .opacity(noWalletOpacity)
+                            }
+
+                            if showLearnMore {
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    showWebView = true
+                                } label: {
+                                    Text("Learn more about Lightning wallets").filledButton(colors)
+                                }
+                                .buttonStyle(PressableButtonStyle())
+                                .frame(maxWidth: 300)
+                                .padding(.horizontal, 24)
+                                .padding(.top, 12)
+                                .opacity(learnMoreOpacity)
+                            }
+
+                            if showLightningAddress {
+                                VStack(spacing: 0) {
+                                    Text("Donations can be sent to")
+                                    .appFont(14)
+                                    .foregroundColor(colors.textSecondary)
+                                    Button {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        UIPasteboard.general.string = lightningAddress
+                                        popup = Popup(title: "Lightning address copied", message: lightningAddress)
+                                    } label: {
+                                        Text(lightningAddress)
+                                        .appFont(14)
+                                        .foregroundColor(colors.textPrimary)
+                                        .underline()
+                                        .frame(minHeight: 44)
+                                    }
+                                    .accessibilityHint("Copies the address")
+                                }
+                                .padding(.horizontal, 24)
+                                .padding(.top, 12)
+                                .opacity(addressOpacity)
+                            }
+
+                            // Where the price comes from
+                            Button {
+                                openURL(coinGeckoURL)
+                            } label: {
+                                Text("Price data by CoinGecko")
+                                .appFont(14)
+                                .underline()
+                                .foregroundColor(colors.textSecondary)
+                                .frame(minHeight: 44)
+                            }
+                            .accessibilityAddTraits(.isLink)
+                            .padding(.top, 32)
+
+                            Text("If CoinGecko does not answer, the price comes from Coinbase.")
+                            .appFont(14)
+                            .foregroundColor(colors.textSecondary)
+                            .padding(.horizontal, 24)
+
+                            Text(versionString)
+                            .appFont(14)
+                            .foregroundColor(colors.textSecondary)
+                            .padding(.top, 16)
                         }
-                        .padding(.horizontal, 24)
-                        .padding(.top, 12)
-                        .opacity(addressOpacity)
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 16)
+                        .frame(maxWidth: .infinity, minHeight: area.size.height)
                     }
                 }
-
-                Spacer()
-
-                // Version at bottom
-                Text(versionString)
-                .font(.system(size: 12, weight: .light))
-                .foregroundColor(colors.textSecondary.opacity(0.6))
-                .padding(.bottom, 16)
             }
 
-            // Toast
-            if let msg = toastMessage {
-                VStack {
-                    Spacer()
-                    Text(msg)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(Color.black.opacity(0.75))
-                    .cornerRadius(20)
-                    .padding(.bottom, 40)
-                }
-                .transition(.opacity)
-            }
         }
+        .popup($popup, colors: colors)
         .sheet(isPresented: $showWebView) {
             WebContentView()
             .environmentObject(viewModel)
@@ -187,13 +192,6 @@ struct AboutView: View {
                 showLightningAddress = true
                 withAnimation(.easeInOut(duration: 2.0)) { addressOpacity = 1.0 }
             }
-        }
-    }
-
-    private func showToast(_ message: String) {
-        withAnimation { toastMessage = message }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            withAnimation { toastMessage = nil }
         }
     }
 }

@@ -9,8 +9,7 @@ struct AudioSettingsView: View {
     // where only the last one reliably opens. Use one picker + a flag instead.
     @State private var showPicker     = false
     @State private var pickingForPump = true
-    @State private var errorMessage: String? = nil
-    @State private var toastMessage: String? = nil
+    @State private var popup: Popup? = nil
 
     private var colors: AppColors { AppColors(isDark: viewModel.isDarkMode) }
 
@@ -31,6 +30,7 @@ struct AudioSettingsView: View {
                         .foregroundColor(colors.textPrimary)
                         .frame(width: 48, height: 48)
                     }
+                    .accessibilityLabel("Close")
                     .buttonStyle(PressableButtonStyle())
                     .padding(.leading, 16)
                     .padding(.top, 16)
@@ -40,8 +40,10 @@ struct AudioSettingsView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         Text("Audio Settings")
-                        .font(.system(size: 28, weight: .medium))
+                        .appFont(28, .medium)
                         .foregroundColor(colors.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 32)
 
                         audioSection(
@@ -63,21 +65,6 @@ struct AudioSettingsView: View {
                     .padding(24)
                 }
             }
-
-            if let msg = toastMessage {
-                VStack {
-                    Spacer()
-                    Text(msg)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(Color.black.opacity(0.75))
-                    .cornerRadius(20)
-                    .padding(.bottom, 40)
-                }
-                .transition(.opacity)
-            }
         }
         // Single fileImporter — pickingForPump flag tells the handler which section triggered it
         .fileImporter(
@@ -87,11 +74,7 @@ struct AudioSettingsView: View {
         ) { result in
             handleFilePick(result: result, isPump: pickingForPump)
         }
-        .alert("Error", isPresented: .constant(errorMessage != nil), actions: {
-            Button("OK") { errorMessage = nil }
-        }, message: {
-            Text(errorMessage ?? "")
-        })
+        .popup($popup, colors: colors)
     }
 
     private var silentModeSection: some View {
@@ -101,12 +84,12 @@ struct AudioSettingsView: View {
                 set: { viewModel.setSoundAlwaysOn(!$0) }
             )) {
                 Text("Follow silent mode")
-                .font(.system(size: 18, weight: .medium))
+                .appFont(18, .medium)
                 .foregroundColor(colors.textPrimary)
             }
 
             Text("On: no alert sound while your iPhone is on silent. You still get the notification.\n\nOff: alerts always play while the app is open. Alerts sent while the app is closed always follow silent mode.")
-            .font(.system(size: 14))
+            .appFont(14)
             .foregroundColor(colors.textSecondary)
         }
         .padding(20)
@@ -116,11 +99,12 @@ struct AudioSettingsView: View {
 
     @ViewBuilder
     private func audioSection(title: String, statusText: String, isPump: Bool) -> some View {
+        let name = isPump ? "pump" : "dump"
         VStack(alignment: .leading, spacing: 12) {
             // Title row: section name + inline preview
             HStack {
                 Text(title)
-                .font(.system(size: 18, weight: .medium))
+                .appFont(18, .medium)
                 .foregroundColor(colors.textPrimary)
 
                 Spacer()
@@ -131,13 +115,14 @@ struct AudioSettingsView: View {
                 } label: {
                     Image(systemName: "play.fill")
                     .foregroundColor(colors.textSecondary)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 48, height: 48)
                 }
                 .buttonStyle(PressableButtonStyle())
+                .accessibilityLabel("Play \(name) sound")
             }
 
             Text(statusText)
-            .font(.system(size: 14))
+            .appFont(14)
             .foregroundColor(colors.textSecondary)
 
             // Primary action: choose a custom sound
@@ -146,27 +131,24 @@ struct AudioSettingsView: View {
                 pickingForPump = isPump
                 showPicker = true
             } label: {
-                Text("Select Audio")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundColor(colors.btnText)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(isPump ? colors.btnPump : colors.btnDump)
-                .clipShape(Capsule())
+                Text("Select Audio").filledButton(colors, fill: isPump ? colors.btnPump : colors.btnDump)
             }
             .buttonStyle(PressableButtonStyle())
+            .accessibilityLabel("Select \(name) sound")
 
             // Secondary action: revert to bundled default
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 viewModel.resetCustomAudio(isPump: isPump)
-                showToast(isPump ? "Reset to default pump audio" : "Reset to default dump audio")
+                popup = Popup(title: "Reset to default \(name) audio")
             } label: {
                 Text("Reset to default")
-                .font(.system(size: 14, weight: .medium))
+                .appFont(16, .medium)
                 .foregroundColor(colors.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 36)
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(PressableButtonStyle())
+            .accessibilityLabel("Reset \(name) sound to default")
         }
         .padding(20)
         .background(colors.inputSurface)
@@ -176,28 +158,25 @@ struct AudioSettingsView: View {
     private func handleFilePick(result: Result<[URL], Error>, isPump: Bool) {
         switch result {
         case .failure(let err):
-            errorMessage = err.localizedDescription
+            showError(err.localizedDescription)
         case .success(let urls):
             guard let url = urls.first else { return }
             guard url.startAccessingSecurityScopedResource() else {
-                errorMessage = "Could not access the selected file."
+                showError("Could not access the selected file.")
                 return
             }
             defer { url.stopAccessingSecurityScopedResource() }
 
             do {
                 try viewModel.saveCustomAudio(sourceURL: url, isPump: isPump)
-                showToast(isPump ? "Pump alert audio updated" : "Dump alert audio updated")
+                popup = Popup(title: isPump ? "Pump alert audio updated" : "Dump alert audio updated")
             } catch {
-                errorMessage = error.localizedDescription
+                showError(error.localizedDescription)
             }
         }
     }
 
-    private func showToast(_ message: String) {
-        withAnimation { toastMessage = message }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            withAnimation { toastMessage = nil }
-        }
+    private func showError(_ message: String) {
+        popup = Popup(title: "Could not use this audio file", message: message)
     }
 }

@@ -23,6 +23,7 @@ struct WebContentView: View {
                             .foregroundColor(colors.textPrimary)
                             .frame(width: 48, height: 48)
                     }
+                    .accessibilityLabel("Close")
                     .padding(.leading, 16)
                     .padding(.top, 16)
                     Spacer()
