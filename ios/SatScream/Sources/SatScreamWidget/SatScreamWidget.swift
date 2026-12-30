@@ -70,8 +70,8 @@ struct PriceProvider: TimelineProvider {
 
     private func makeEntry(at date: Date, freshPrice: Double?, fetchedAt: Date) -> PriceEntry {
         // If the shared container URL is nil, the App Group isn't provisioned for this
-        // extension — the widget then can't see the app's data and will render the "—"
-        // placeholder. Log it so the cause is visible in Console during diagnosis.
+        // extension - the widget then can't see the app's data and will render
+        // "Loading". Log it so the cause is visible in Console during diagnosis.
         if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suiteName) == nil {
             NSLog("[SatScreamWidget] ⚠️ App Group '\(suiteName)' is not provisioned for the widget extension — cannot read shared price data.")
         }
@@ -91,7 +91,7 @@ struct PriceProvider: TimelineProvider {
                 priceText = "$\(formatCommas(Int64(price)))"
             }
         } else {
-            priceText = isBSM ? "—/$" : "$—"
+            priceText = "Loading"
         }
 
         let isOld = price > 0 && date.timeIntervalSince(fetchedAt) >= priceIsOldAfter
@@ -175,7 +175,7 @@ struct SatScreamWidgetView: View {
         ZStack(alignment: .topTrailing) {
             Text(entry.priceText)
                 .font(.system(size: fontSize, weight: .thin, design: .default))
-                .foregroundColor(textColor.opacity(entry.isOld ? 0.5 : 1))
+                .foregroundColor(textColor.opacity(entry.isOld ? 0.7 : 1))
                 .minimumScaleFactor(0.3)
                 .lineLimit(1)
                 .padding(10)
@@ -194,7 +194,7 @@ struct SatScreamWidgetView: View {
         .widgetBackground(bgColor)
     }
 
-    /// Small, deliberately low-contrast so it doesn't compete with the price. Tapping it
+    /// Small, deliberately fainter so it doesn't compete with the price. Tapping it
     /// refreshes in place; tapping anywhere else still opens the app as before.
     @ViewBuilder
     private var refreshButton: some View {
@@ -202,9 +202,10 @@ struct SatScreamWidgetView: View {
             Button(intent: RefreshPriceIntent()) {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(textColor.opacity(0.4))
+                    .foregroundColor(textColor.opacity(0.7))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Refresh price")
             .padding(.top, 6)
             .padding(.trailing, 8)
         }

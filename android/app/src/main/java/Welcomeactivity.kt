@@ -23,6 +23,7 @@ class WelcomeActivity : AppCompatActivity() {
         tvWelcomeTitle = findViewById(R.id.tvWelcomeTitle)
         tvWelcomeMessage = findViewById(R.id.tvWelcomeMessage)
         llButtons = findViewById(R.id.llButtons)
+        llButtons.stackIfTextIsLarge()
         btnLearnMore = findViewById(R.id.btnLearnMore)
         btnContinue = findViewById(R.id.btnContinue)
 

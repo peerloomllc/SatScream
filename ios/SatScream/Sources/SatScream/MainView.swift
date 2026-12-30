@@ -6,7 +6,9 @@ struct MainView: View {
     @State private var showDumpSheet = false
     @State private var showAudio      = false
     @State private var showAbout      = false
-    @State private var toastMessage: String? = nil
+    @State private var popup: Popup? = nil
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.openURL) private var openURL
 
     // Each alert fire launches a fresh burst of 20–30 rockets, each at a random
     // horizontal position and start delay. `burstIsPump` picks direction/art for
@@ -41,190 +43,41 @@ struct MainView: View {
                     }
                 }
 
-                // Main content — vertically centered in available space above bottom bar
                 VStack(spacing: 0) {
-                    Spacer()
-
-                    // Hero price display — tap to toggle Bitcoin Standard Mode
-                    Text(viewModel.formattedPrice)
-                    .font(.system(size: 64, weight: .thin))
-                    .foregroundColor(priceColor)
-                    .contentTransition(.numericText())
-                    .minimumScaleFactor(0.4)
-                    .lineLimit(1)
-                    .padding(.horizontal, 16)
-                    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: viewModel.formattedPrice)
-                    .animation(.easeInOut(duration: 0.3), value: viewModel.priceDirection)
-                    .onTapGesture {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        viewModel.toggleBitcoinStandardMode()
-                        let msg = viewModel.isBitcoinStandardMode
-                        ? "Bitcoin Standard Mode engaged"
-                        : "Fiat Mode engaged"
-                        showToast(msg)
-                    }
-
-                    Text(viewModel.lastUpdatedText)
-                    .font(.system(size: 10, weight: .light))
-                    .foregroundColor(colors.textSecondary)
-                    .padding(.top, 16)
-
-                    // Divider
-                    Rectangle()
-                    .fill(colors.divider)
-                    .frame(height: 1)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 32)
-                    .padding(.bottom, 24)
-
-                    Text("Set your price targets")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(colors.textSecondary)
-                    .kerning(1.5)
-                    .padding(.bottom, 16)
-
-                    // Pump & Dump buttons side by side
-                    HStack(alignment: .top, spacing: 16) {
-                        // Pump column
-                        VStack(spacing: 8) {
-                            Button {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                showPumpSheet = true
-                            } label: {
-                                Text("Set Pump Alert")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(colors.btnText)
-                                .frame(maxWidth: .infinity, minHeight: 48)
-                                .background(colors.btnPump)
-                                .clipShape(Capsule())
-                            }
-                            .buttonStyle(PressableButtonStyle())
-
-                            Text(viewModel.pumpAlertStatus)
-                            .font(.system(size: 10))
-                            .foregroundColor(colors.textTertiary)
-                            .multilineTextAlignment(.center)
-                        }
-
-                        // Dump column
-                        VStack(spacing: 8) {
-                            Button {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                showDumpSheet = true
-                            } label: {
-                                Text("Set Dump Alert")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(colors.btnText)
-                                .frame(maxWidth: .infinity, minHeight: 48)
-                                .background(colors.btnDump)
-                                .clipShape(Capsule())
-                            }
-                            .buttonStyle(PressableButtonStyle())
-
-                            Text(viewModel.dumpAlertStatus)
-                            .font(.system(size: 10))
-                            .foregroundColor(colors.textTertiary)
-                            .multilineTextAlignment(.center)
+                    // Main content - vertically centered above the bottom bar, scrolls when
+                    // large text makes it taller than the screen
+                    GeometryReader { area in
+                        ScrollView {
+                            content
+                            .frame(maxWidth: .infinity, minHeight: area.size.height)
                         }
                     }
-                    .padding(.horizontal, 24)
 
-                    Spacer()
-
-                    // Spacer for bottom bar height
-                    Spacer().frame(height: 64)
-                }
-                .frame(width: geo.size.width)
-
-                // Bottom bar: audio | dark mode toggle | info/about
-                VStack {
-                    Spacer()
-                    ZStack {
-                        colors.background
-                        .frame(height: 64)
-                        .shadow(color: colors.divider, radius: 1, y: -1)
-
-                        // Three icons, evenly distributed.
-                        HStack {
-                            Spacer()
-
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                showAudio = true
-                            } label: {
-                                Image(systemName: "bell.badge")
-                                .foregroundColor(colors.textSecondary)
-                                .frame(width: 48, height: 48)
-                            }
-                            .buttonStyle(PressableButtonStyle())
-
-                            Spacer()
-
-                            // Dark-mode toggle as a single sun/moon icon (shows the
-                            // current theme; tap flips it).
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                viewModel.toggleDarkMode(!viewModel.isDarkMode)
-                            } label: {
-                                Image(systemName: viewModel.isDarkMode ? "moon.stars" : "sun.max")
-                                .foregroundColor(colors.textSecondary)
-                                .frame(width: 48, height: 48)
-                                .symbolReplaceTransition()
-                                .animation(.easeInOut(duration: 0.25), value: viewModel.isDarkMode)
-                            }
-                            .buttonStyle(PressableButtonStyle())
-
-                            Spacer()
-
-                            // Info/About button — opens AboutView (app info + donate).
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                showAbout = true
-                            } label: {
-                                Image(systemName: "info.circle")
-                                .foregroundColor(colors.textSecondary)
-                                .frame(width: 48, height: 48)
-                            }
-                            .buttonStyle(PressableButtonStyle())
-
-                            Spacer()
-                        }
-                    }
-                    .frame(height: 64)
+                    bottomBar
                 }
                 .ignoresSafeArea(edges: .bottom)
-
-                // Toast overlay
-                if let msg = toastMessage {
-                    VStack {
-                        Spacer()
-                        Text(msg)
-                        .font(.system(size: 14))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
-                        .background(Color.black.opacity(0.75))
-                        .cornerRadius(20)
-                        .padding(.bottom, 100)
-                    }
-                    .transition(.opacity)
-                }
             }
         }
+        .popup($popup, colors: colors)
         // Once after the update that made alert sounds follow silent mode
-        .alert("Alert sounds now follow silent mode", isPresented: $viewModel.showSoundNotice) {
-            Button("Follow silent mode") { viewModel.answerSoundNotice(alwaysOn: false) }
-            Button("Always play") { viewModel.answerSoundNotice(alwaysOn: true) }
-        } message: {
-            Text("When your iPhone is on silent, price alerts no longer make a sound. You still get the notification.\n\nWant to hear every alert while the app is open? Choose \"Always play\". You can change this in Audio Settings. Alerts sent while the app is closed always follow silent mode.")
+        .onAppear {
+            guard viewModel.showSoundNotice else { return }
+            popup = Popup(
+                title: "Alert sounds now follow silent mode",
+                message: "When your iPhone is on silent, price alerts no longer make a sound. You still get the notification.\n\nWant to hear every alert while the app is open? Choose \"Always play\". You can change this in Audio Settings. Alerts sent while the app is closed always follow silent mode.",
+                button: "Follow silent mode",
+                onButton: { viewModel.answerSoundNotice(alwaysOn: false) },
+                secondButton: "Always play",
+                onSecondButton: { viewModel.answerSoundNotice(alwaysOn: true) }
+            )
         }
         .sheet(isPresented: $showPumpSheet) {
-            PriceInputSheet(isPump: true)
+            PriceInputSheet(isPump: true) { popup = $0 }
             .environmentObject(viewModel)
             .sheetChrome()
         }
         .sheet(isPresented: $showDumpSheet) {
-            PriceInputSheet(isPump: false)
+            PriceInputSheet(isPump: false) { popup = $0 }
             .environmentObject(viewModel)
             .sheetChrome()
         }
@@ -247,6 +100,161 @@ struct MainView: View {
         .onChange(of: viewModel.dumpAlertTriggered) { fired in
             if fired { launchBurst(isPump: false) }
         }
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            // Hero price display - a tap does the same as the switch below it
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                viewModel.setBitcoinStandardMode(!viewModel.isBitcoinStandardMode)
+            } label: {
+                Text(viewModel.formattedPrice)
+                .font(.system(size: 64, weight: .thin))
+                .foregroundColor(priceColor)
+                .contentTransition(.numericText())
+                .minimumScaleFactor(0.4)
+                .lineLimit(1)
+                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: viewModel.formattedPrice)
+                .animation(.easeInOut(duration: 0.3), value: viewModel.priceDirection)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Bitcoin price: \(viewModel.spokenPrice)")
+            .accessibilityHint("Switches between dollars and sats")
+
+            unitSwitch
+            .padding(.top, 8)
+
+            Text(viewModel.lastUpdatedText)
+            .appFont(14)
+            .foregroundColor(colors.textSecondary)
+            .padding(.top, 12)
+
+            // CoinGecko asks for its name close to the price
+            Button {
+                openURL(coinGeckoURL)
+            } label: {
+                Text("Powered by CoinGecko")
+                .appFont(14)
+                .underline()
+                .foregroundColor(colors.textSecondary)
+                .frame(minHeight: 44)
+            }
+            .accessibilityAddTraits(.isLink)
+
+            // Divider
+            Rectangle()
+            .fill(colors.divider)
+            .frame(height: 1)
+            .padding(.top, 20)
+            .padding(.bottom, 24)
+
+            Text("Set your price targets")
+            .appFont(14, .medium)
+            .foregroundColor(colors.textSecondary)
+            .kerning(0.5)
+            .padding(.bottom, 16)
+
+            // Pump & Dump buttons side by side, below each other when the text is very large
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 24))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+            layout {
+                alertColumn("Set Pump Alert", status: viewModel.pumpAlertStatus, fill: colors.btnPump) {
+                    showPumpSheet = true
+                }
+                alertColumn("Set Dump Alert", status: viewModel.dumpAlertStatus, fill: colors.btnDump) {
+                    showDumpSheet = true
+                }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+    }
+
+    private var unitSwitch: some View {
+        HStack(spacing: 0) {
+            unitButton("$", name: "Price in dollars", isSats: false)
+            unitButton("sats", name: "Price in sats per dollar", isSats: true)
+        }
+        .fixedSize()
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(colors.textSecondary, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+    }
+
+    private func unitButton(_ text: String, name: String, isSats: Bool) -> some View {
+        let isSelected = viewModel.isBitcoinStandardMode == isSats
+        return Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            viewModel.setBitcoinStandardMode(isSats)
+        } label: {
+            Text(text)
+            .appFont(16, .medium)
+            .foregroundColor(isSelected ? colors.btnText : colors.textSecondary)
+            .padding(.horizontal, 16)
+            .frame(minWidth: 72, minHeight: 44)
+            .background(isSelected ? colors.textPrimary : colors.background)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func alertColumn(
+        _ title: String, status: String, fill: Color, action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 8) {
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                action()
+            } label: {
+                Text(title).filledButton(colors, fill: fill)
+            }
+            .buttonStyle(PressableButtonStyle())
+
+            Text(status)
+            .appFont(14)
+            .foregroundColor(colors.textTertiary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // Bottom bar: audio | dark mode toggle | info/about
+    private var bottomBar: some View {
+        HStack {
+            Spacer()
+            barButton("bell.badge", name: "Audio Settings") { showAudio = true }
+            Spacer()
+            // Shows the current theme; tap flips it
+            barButton(viewModel.isDarkMode ? "moon.stars" : "sun.max",
+                      name: viewModel.isDarkMode ? "Switch to light mode" : "Switch to dark mode") {
+                viewModel.toggleDarkMode(!viewModel.isDarkMode)
+            }
+            Spacer()
+            barButton("info.circle", name: "About") { showAbout = true }
+            Spacer()
+        }
+        .frame(height: 64)
+        .background(
+            colors.background
+            .shadow(color: colors.divider, radius: 1, y: -1)
+            .ignoresSafeArea(edges: .bottom)
+        )
+    }
+
+    private func barButton(_ icon: String, name: String, action: @escaping () -> Void) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            action()
+        } label: {
+            Image(systemName: icon)
+            .foregroundColor(colors.textSecondary)
+            .frame(width: 48, height: 48)
+            .symbolReplaceTransition()
+            .animation(.easeInOut(duration: 0.25), value: icon)
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel(name)
     }
 
     // Spawns a fresh swarm of 20–30 rockets, each with a random horizontal
@@ -273,12 +281,7 @@ struct MainView: View {
         return UIImage(named: name, in: Bundle.appResources, compatibleWith: nil)
     }
 
-    private func showToast(_ message: String) {
-        withAnimation { toastMessage = message }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            withAnimation { toastMessage = nil }
-        }
-    }
+
 }
 
 // One rocket in an alert-hit burst: appears at a random x, waits `delay`, then

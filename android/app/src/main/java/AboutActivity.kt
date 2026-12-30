@@ -1,12 +1,12 @@
 package com.peerloomllc.satscream
 
 import android.content.Intent
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
 class AboutActivity : AppCompatActivity() {
@@ -38,6 +38,11 @@ class AboutActivity : AppCompatActivity() {
             tvVersionInfo.text = "Version $versionName ($versionCode)"
         } catch (e: Exception) {
             tvVersionInfo.text = "Version 1.0.0"
+        }
+
+        findViewById<TextView>(R.id.tvPriceSource).apply {
+            paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+            setOnClickListener { openWebsite(COINGECKO_URL) }
         }
 
         tvNoWalletMessage = findViewById(R.id.tvNoWalletMessage)
@@ -114,7 +119,7 @@ class AboutActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             android.util.Log.e("AboutActivity", "Error opening Lightning wallet", e)
-            Toast.makeText(this, "Could not open wallet. Error: ${e.message}", Toast.LENGTH_LONG).show()
+            showPopup(getString(R.string.wallet_error), e.message)
             showNoWalletMessages()
         }
     }
@@ -154,7 +159,7 @@ class AboutActivity : AppCompatActivity() {
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
         val clip = android.content.ClipData.newPlainText("Lightning Address", address)
         clipboard.setPrimaryClip(clip)
-        Toast.makeText(this, "Lightning address copied to clipboard", Toast.LENGTH_SHORT).show()
+        showPopup(getString(R.string.lightning_address_copied), address)
     }
 
     override fun finish() {

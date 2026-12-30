@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -35,7 +34,7 @@ class AudioSettingsActivity : AppCompatActivity() {
             if (mimeType?.startsWith("audio/") == true) {
                 handleAudioSelection(it, selectingPump)
             } else {
-                Toast.makeText(this, "Please select an audio file (.mp3, .wav, .m4a, etc.)", Toast.LENGTH_LONG).show()
+                showPopup("This is not an audio file", "Choose a file such as .mp3, .wav or .m4a.")
             }
         }
     }
@@ -142,11 +141,10 @@ class AudioSettingsActivity : AppCompatActivity() {
                 val maxFileSize = 10 * 1024 * 1024L
                 if (fileSize > maxFileSize) {
                     val fileSizeMB = fileSize / (1024.0 * 1024.0)
-                    Toast.makeText(
-                        this@AudioSettingsActivity,
-                        "Audio file too large (${String.format(Locale.US, "%.1f", fileSizeMB)} MB). Maximum size is 10 MB.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    showPopup(
+                        "Audio file too large",
+                        "It has ${String.format(Locale.US, "%.1f", fileSizeMB)} MB. The maximum is 10 MB."
+                    )
                     return@launch
                 }
 
@@ -154,11 +152,10 @@ class AudioSettingsActivity : AppCompatActivity() {
                 val duration = withContext(Dispatchers.IO) { getAudioDuration(uri) }
                 if (duration > 5000) { // 5 seconds in milliseconds
                     val durationSeconds = duration / 1000
-                    Toast.makeText(
-                        this@AudioSettingsActivity,
-                        "Audio file too long ($durationSeconds seconds). Maximum length is 5 seconds.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    showPopup(
+                        "Audio file too long",
+                        "It is $durationSeconds seconds long. The maximum is 5 seconds."
+                    )
                     return@launch
                 }
 
@@ -187,21 +184,13 @@ class AudioSettingsActivity : AppCompatActivity() {
                     putString(nameKey, originalFileName)
                 }
 
-                Toast.makeText(
-                    this@AudioSettingsActivity,
-                    if (isPump) "Pump alert audio updated" else "Dump alert audio updated",
-                    Toast.LENGTH_SHORT
-                ).show()
+                showPopup(if (isPump) "Pump alert audio updated" else "Dump alert audio updated")
 
                 updateAudioStatus()
 
             } catch (e: Exception) {
                 android.util.Log.e("AudioSettings", "Error saving audio", e)
-                Toast.makeText(
-                    this@AudioSettingsActivity,
-                    "Error selecting audio file: ${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
+                showPopup("Could not use this audio file", e.message)
             }
         }
     }
@@ -260,11 +249,7 @@ class AudioSettingsActivity : AppCompatActivity() {
             remove(nameKey)
         }
 
-        Toast.makeText(
-            this,
-            if (isPump) "Reset to default pump audio" else "Reset to default dump audio",
-            Toast.LENGTH_SHORT
-        ).show()
+        showPopup(if (isPump) "Reset to default pump audio" else "Reset to default dump audio")
 
         updateAudioStatus()
     }
@@ -318,7 +303,7 @@ class AudioSettingsActivity : AppCompatActivity() {
 
         } catch (e: Exception) {
             android.util.Log.e("AudioSettings", "Error playing test audio", e)
-            Toast.makeText(this, "Error playing audio", Toast.LENGTH_SHORT).show()
+            showPopup("Could not play the audio")
             mediaPlayer?.release()
             mediaPlayer = null
         }

@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.util.TypedValue
@@ -53,6 +55,17 @@ class BitcoinWidget : AppWidgetProvider() {
                 .getAppWidgetIds(ComponentName(context, BitcoinWidget::class.java))
                 .isNotEmpty()
 
+        /** The largest text size (sp) at which the text still fits into the width (dp). */
+        private fun largestTextSize(context: Context, text: String, widgetWidth: Int): Float {
+            if (widgetWidth <= 0) return Float.MAX_VALUE  // not known yet
+            val paint = Paint().apply {
+                typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+                textSize = 100f
+            }
+            val room = widgetWidth - 28  // 12dp padding on each side and a little air
+            return room / (paint.measureText(text) / 100f) / context.resources.configuration.fontScale
+        }
+
         fun updateAppWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -85,7 +98,9 @@ class BitcoinWidget : AppWidgetProvider() {
             )
 
             // Format and set price based on mode
-            val priceText = if (isBitcoinStandardMode) {
+            val priceText = if (price <= 0) {
+                context.getString(R.string.loading)
+            } else if (isBitcoinStandardMode) {
                 // Bitcoin Standard Mode: Show sats per dollar
                 BtcPrice.formatSatsPerDollar(price)
             } else {
@@ -95,8 +110,12 @@ class BitcoinWidget : AppWidgetProvider() {
 
             views.setTextViewText(R.id.tvWidgetPrice, priceText)
 
-            // Set dynamic text size based on widget dimensions (50% of smaller dimension)
-            views.setTextViewTextSize(R.id.tvWidgetPrice, TypedValue.COMPLEX_UNIT_SP, textSize)
+            // Set dynamic text size based on widget dimensions (50% of smaller dimension), but no
+            // wider than the widget, so no digit is cut off
+            views.setTextViewTextSize(
+                R.id.tvWidgetPrice, TypedValue.COMPLEX_UNIT_SP,
+                minOf(textSize, largestTextSize(context, priceText, minWidth))
+            )
 
             // An old price is dimmed and gets the time it was fetched
             views.setFloat(R.id.tvWidgetPrice, "setAlpha", if (isOld) 0.7f else 1f)

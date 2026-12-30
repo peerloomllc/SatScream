@@ -11,8 +11,8 @@ extension Color {
     static let textSecondary  = Color("textSecondary")
     static let textTertiary   = Color("textTertiary")
     static let btnBackground  = Color("btnBackground")   // button TEXT color
-    static let btnPump        = Color("btnPump")         // #808080 light / #E0E0E0 dark
-    static let btnDump        = Color("btnDump")         // #808080 light / #E0E0E0 dark
+    static let btnPump        = Color("btnPump")         // #6B6B6B light / #E0E0E0 dark
+    static let btnDump        = Color("btnDump")         // #6B6B6B light / #E0E0E0 dark
     static let inputSurface   = Color("inputSurface")    // 12% overlay
 
     // Hex initializer for colors used only in code (widget etc.)
@@ -33,15 +33,62 @@ struct AppColors {
     var divider:       Color { isDark ? Color(hex: 0x333333) : Color(hex: 0xE0E0E0) }
     var textPrimary:   Color { isDark ? Color(hex: 0xFFFFFF) : Color(hex: 0x000000) }
     var textSecondary: Color { isDark ? Color(hex: 0xB0B0B0) : Color(hex: 0x4F4F4F) }
-    var textTertiary:  Color { isDark ? Color(hex: 0x808080) : Color(hex: 0x7F7F7F) }
+    var textTertiary:  Color { isDark ? Color(hex: 0x808080) : Color(hex: 0x6B6B6B) }
     var btnText:       Color { isDark ? Color(hex: 0x000000) : Color(hex: 0xFFFFFF) } // text ON buttons
-    var btnPump:       Color { isDark ? Color(hex: 0xE0E0E0) : Color(hex: 0x808080) }
-    var btnDump:       Color { isDark ? Color(hex: 0xE0E0E0) : Color(hex: 0x808080) }
+    var btnPump:       Color { isDark ? Color(hex: 0xE0E0E0) : Color(hex: 0x6B6B6B) }
+    var btnDump:       Color { isDark ? Color(hex: 0xE0E0E0) : Color(hex: 0x6B6B6B) }
     var inputSurface:  Color { isDark ? Color(hex: 0xFFFFFF, opacity: 0.12) : Color(hex: 0x000000, opacity: 0.12) }
 
     // Transient tint flashed on the hero price when it ticks up/down.
-    var priceUp:       Color { isDark ? Color(hex: 0x32D74B) : Color(hex: 0x16C784) }
-    var priceDown:     Color { isDark ? Color(hex: 0xFF453A) : Color(hex: 0xEA3943) }
+    var priceUp:       Color { isDark ? Color(hex: 0x32D74B) : Color(hex: 0x0A7F4F) }
+    var priceDown:     Color { isDark ? Color(hex: 0xFF453A) : Color(hex: 0xD32F3A) }
+
+    var popupSurface:  Color { isDark ? Color(hex: 0x1E1E1E) : Color(hex: 0xFFFFFF) }
+}
+
+let coinGeckoURL = URL(string: "https://www.coingecko.com")!
+
+// Text that follows the text size set on the iPhone. Big text grows less than small text.
+private struct AppFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+
+    init(size: CGFloat, weight: Font.Weight) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: size > 20 ? .largeTitle : size > 17 ? .title3 : .body)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight))
+    }
+}
+
+extension View {
+    func appFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View {
+        modifier(AppFont(size: size, weight: weight))
+    }
+
+    /// The round buttons. They grow with their text, so nothing is cut off at large text sizes.
+    func filledButton(_ colors: AppColors, fill: Color? = nil) -> some View {
+        buttonText()
+        .foregroundColor(colors.btnText)
+        .background(fill ?? colors.textPrimary, in: RoundedRectangle(cornerRadius: 24))
+    }
+
+    func outlinedButton(_ colors: AppColors) -> some View {
+        buttonText()
+        .foregroundColor(colors.textPrimary)
+        .background(colors.inputSurface, in: RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).stroke(colors.textPrimary.opacity(0.3), lineWidth: 1))
+    }
+
+    private func buttonText() -> some View {
+        appFont(16, .medium)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 48)
+    }
 }
 
 // CashApp-style press feedback: the label springs down slightly while held.
@@ -49,6 +96,7 @@ struct AppColors {
 struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .contentShape(Rectangle())  // the whole button reacts, not only its icon or text
             .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }

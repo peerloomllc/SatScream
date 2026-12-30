@@ -241,7 +241,7 @@ class BitcoinViewModel: ObservableObject {
             } else {
                 if isBitcoinStandardMode {
                     if pumpWasBitcoinMode {
-                        pumpAlertStatus = "Pump alert: \(Int64(pumpTarget)) sats/$"
+                        pumpAlertStatus = "Pump alert: \(formatWithCommas(Int64(pumpTarget))) sats/$"
                     } else {
                         let sats = Int64(100_000_000.0 / Double(pumpTarget))
                         pumpAlertStatus = "Pump alert: \(formatWithCommas(sats)) sats/$"
@@ -271,7 +271,7 @@ class BitcoinViewModel: ObservableObject {
             } else {
                 if isBitcoinStandardMode {
                     if dumpWasBitcoinMode {
-                        dumpAlertStatus = "Dump alert: \(Int64(dumpTarget)) sats/$"
+                        dumpAlertStatus = "Dump alert: \(formatWithCommas(Int64(dumpTarget))) sats/$"
                     } else {
                         let sats = Int64(100_000_000.0 / Double(dumpTarget))
                         dumpAlertStatus = "Dump alert: \(formatWithCommas(sats)) sats/$"
@@ -319,6 +319,29 @@ class BitcoinViewModel: ObservableObject {
         dumpAlertTriggered = false
     }
 
+    /// The saved target in the unit on screen, converted if it was typed in the other one
+    func savedTarget(isPump: Bool) -> Int64? {
+        let target = Double(defaults.float(forKey: isPump ? Prefs.pumpTarget : Prefs.dumpTarget))
+        guard target > 0 else { return nil }
+        let isSats = defaults.bool(forKey: isPump ? Prefs.pumpIsBitcoinMode : Prefs.dumpIsBitcoinMode)
+        return Int64(isSats == isBitcoinStandardMode ? target : 100_000_000.0 / target)
+    }
+
+    /// The last price, or nil when there is none or it is too old to compare a target with
+    var recentPrice: Double? {
+        let savedAt = Date(timeIntervalSince1970: defaults.double(forKey: Prefs.lastUpdateAt))
+        guard let price = currentPrice, Date().timeIntervalSince(savedAt) <= priceIsOldAfter else { return nil }
+        return price
+    }
+
+    func formatPrice(_ price: Double) -> String {
+        formatTarget(Int64(isBitcoinStandardMode ? 100_000_000.0 / price : price))
+    }
+
+    func formatTarget(_ value: Int64) -> String {
+        isBitcoinStandardMode ? "\(formatWithCommas(value)) sats/$" : "$\(formatWithCommas(value))"
+    }
+
     // MARK: - Display Format for Input (mirrors Android showPriceInputBottomSheet)
     func formatInputDisplay(_ input: String) -> String {
         guard !input.isEmpty else {
@@ -329,14 +352,22 @@ class BitcoinViewModel: ObservableObject {
         return isBitcoinStandardMode ? "\(commas)/$" : "$\(commas)"
     }
 
-    // MARK: - Mode Toggle
-    func toggleBitcoinStandardMode() {
-        isBitcoinStandardMode = !isBitcoinStandardMode
-        defaults.set(isBitcoinStandardMode, forKey: Prefs.btcStandardMode)
+    // MARK: - Dollars or Sats
+    func setBitcoinStandardMode(_ on: Bool) {
+        guard on != isBitcoinStandardMode else { return }
+        isBitcoinStandardMode = on
+        defaults.set(on, forKey: Prefs.btcStandardMode)
         if let price = currentPrice {
             formattedPrice = formatDisplay(price: price)
         }
         updateAlertStatusDisplay()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// The price as VoiceOver reads it
+    var spokenPrice: String {
+        guard let price = currentPrice, isBitcoinStandardMode else { return formattedPrice }
+        return "\(formatWithCommas(Int64(100_000_000.0 / price))) sats per dollar"
     }
 
     // MARK: - Dark Mode

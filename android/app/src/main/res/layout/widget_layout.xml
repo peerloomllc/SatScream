@@ -9,7 +9,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:contentDescription="Widget background"/>
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"/>
 
     <!-- Content -->
     <LinearLayout
@@ -25,7 +26,7 @@
             android:id="@+id/tvWidgetPrice"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:text="$0"
+            android:text="@string/loading"
             android:textSize="48sp"
             android:textColor="@color/text_primary"
             android:fontFamily="sans-serif-thin"

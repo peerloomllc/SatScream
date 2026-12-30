@@ -72,10 +72,10 @@
 
                     <ImageButton
                         android:id="@+id/btnPlayPumpAudio"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="@dimen/min_touch_target"
+                        android:layout_height="@dimen/min_touch_target"
                         android:src="@drawable/ic_play"
-                        android:contentDescription="@string/play_audio"
+                        android:contentDescription="@string/desc_play_pump"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:stateListAnimator="@animator/btn_press_scale"
                         app:tint="@color/text_secondary" />
@@ -95,23 +95,26 @@
                 <!-- Primary action: choose a custom sound -->
                 <Button
                     android:id="@+id/btnSelectPumpAudio"
+                    android:contentDescription="@string/desc_select_pump"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="56dp"
                     android:text="@string/select_audio"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/text_body"
                     android:textColor="@color/btn_background"
                     android:backgroundTint="@color/selector_btn_pump"
                     android:fontFamily="sans-serif-medium"
-                    app:cornerRadius="100dp"
+                    app:cornerRadius="28dp"
                     android:stateListAnimator="@animator/btn_press_scale"/>
 
                 <!-- Secondary action: revert to bundled default -->
                 <Button
                     android:id="@+id/btnResetPumpAudio"
+                    android:contentDescription="@string/desc_reset_pump"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/reset_to_default"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/text_body"
                     android:textColor="@color/text_secondary"
                     android:fontFamily="sans-serif-medium"
                     android:stateListAnimator="@animator/btn_press_scale"
@@ -144,10 +147,10 @@
 
                     <ImageButton
                         android:id="@+id/btnPlayDumpAudio"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="@dimen/min_touch_target"
+                        android:layout_height="@dimen/min_touch_target"
                         android:src="@drawable/ic_play"
-                        android:contentDescription="@string/play_audio"
+                        android:contentDescription="@string/desc_play_dump"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:stateListAnimator="@animator/btn_press_scale"
                         app:tint="@color/text_secondary" />
@@ -166,22 +169,25 @@
 
                 <Button
                     android:id="@+id/btnSelectDumpAudio"
+                    android:contentDescription="@string/desc_select_dump"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="56dp"
                     android:text="@string/select_audio"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/text_body"
                     android:textColor="@color/btn_background"
                     android:backgroundTint="@color/selector_btn_dump"
                     android:fontFamily="sans-serif-medium"
-                    app:cornerRadius="100dp"
+                    app:cornerRadius="28dp"
                     android:stateListAnimator="@animator/btn_press_scale"/>
 
                 <Button
                     android:id="@+id/btnResetDumpAudio"
+                    android:contentDescription="@string/desc_reset_dump"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/reset_to_default"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/text_body"
                     android:textColor="@color/text_secondary"
                     android:fontFamily="sans-serif-medium"
                     android:stateListAnimator="@animator/btn_press_scale"

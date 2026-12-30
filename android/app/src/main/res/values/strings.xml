@@ -4,6 +4,8 @@
     <!-- Common UI Strings -->
     <string name="dark_mode">Dark Mode</string>
     <string name="back">Back</string>
+    <string name="ok">OK</string>
+    <string name="no_browser">No browser found</string>
     <string name="information">Information</string>
     <string name="audio_settings">Audio Settings</string>
     <string name="widget_background">Widget Background</string>
@@ -24,7 +26,14 @@
     <!-- Status Strings -->
     <string name="loading">Loading…</string>
     <string name="last_updated_default">Last updated: —</string>
-    <string name="desc_price_content">Current Bitcoin Price</string>
+    <string name="desc_price_content">Bitcoin price: %s</string>
+    <string name="desc_sats_per_dollar">%s sats per dollar</string>
+    <string name="desc_switch_unit">switch between dollars and sats</string>
+    <string name="unit_dollars">$</string>
+    <string name="unit_sats">sats</string>
+    <string name="desc_unit_dollars">Price in dollars</string>
+    <string name="desc_unit_sats">Price in sats per dollar</string>
+    <string name="powered_by_coingecko">Powered by CoinGecko</string>
     <string name="header_configuration">Set your price targets</string>
 
     <!-- Pump Section -->
@@ -40,11 +49,33 @@
     <!-- Bottom Sheet Price Input -->
     <string name="bottom_sheet_title_pump">Set Pump Alert</string>
     <string name="bottom_sheet_title_dump">Set Dump Alert</string>
+    <string name="bottom_sheet_title_pump_change">Change Pump Alert</string>
+    <string name="bottom_sheet_title_dump_change">Change Dump Alert</string>
     <string name="price_input_default">$0</string>
     <string name="btn_cancel">Cancel</string>
     <string name="btn_create_alert">Create Alert</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_remove_alert">Remove alert</string>
     <string name="numpad_clear">C</string>
     <string name="numpad_backspace">⌫</string>
+    <string name="desc_clear">Clear</string>
+    <string name="desc_backspace">Delete last digit</string>
+
+    <!-- Pop-ups about a price target -->
+    <string name="no_target_title">No price entered</string>
+    <string name="no_target_message">Type the price for your alert first.</string>
+    <string name="target_passed_title">Price already reached</string>
+    <string name="pump_passed_dollars">Bitcoin is at %s. Choose a pump target above that.</string>
+    <string name="dump_passed_dollars">Bitcoin is at %s. Choose a dump target below that.</string>
+    <string name="pump_passed_sats">The price is %s. Choose a pump target below that.</string>
+    <string name="dump_passed_sats">The price is %s. Choose a dump target above that.</string>
+    <string name="pump_set_title">Pump alert set</string>
+    <string name="dump_set_title">Dump alert set</string>
+    <string name="alert_when_above">You get an alert when the price reaches %s or more.</string>
+    <string name="alert_when_below">You get an alert when the price reaches %s or less.</string>
+    <string name="alert_not_compared">There is no current price right now. If your target has already been passed, the alert comes with the next price.</string>
+    <string name="pump_removed_title">Pump alert removed</string>
+    <string name="dump_removed_title">Dump alert removed</string>
 
     <!-- Pump/Dump Hit Icons -->
     <string name="icon_pump_hit">🚀</string>
@@ -60,13 +91,22 @@
     <string name="no_wallet_message">It looks like you may not have a compatible Bitcoin Lightning wallet installed. Consider installing one today.</string>
     <string name="lightning_address_message">Donations can be sent to&#160;</string>
     <string name="learn_more_wallets">Learn more about Lightning wallets</string>
+    <string name="lightning_address_copied">Lightning address copied</string>
+    <string name="wallet_error">Could not open the wallet</string>
+    <string name="price_data_by_coingecko">Price data by CoinGecko</string>
+    <string name="price_data_fallback">If CoinGecko does not answer, the price comes from Coinbase.</string>
 
     <!-- Audio Settings Page -->
     <string name="audio_settings_title">Audio Settings</string>
     <string name="pump_alert_audio">Pump Alert Audio</string>
     <string name="dump_alert_audio">Dump Alert Audio</string>
     <string name="select_audio">Select Audio</string>
-    <string name="play_audio">Play</string>
+    <string name="desc_play_pump">Play pump sound</string>
+    <string name="desc_play_dump">Play dump sound</string>
+    <string name="desc_select_pump">Select pump sound</string>
+    <string name="desc_select_dump">Select dump sound</string>
+    <string name="desc_reset_pump">Reset pump sound to default</string>
+    <string name="desc_reset_dump">Reset dump sound to default</string>
     <string name="reset_to_default">Reset to default</string>
     <string name="using_default_audio">Using default audio</string>
     <string name="sound_follow_silent">Follow silent mode</string>

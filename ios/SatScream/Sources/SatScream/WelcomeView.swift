@@ -3,6 +3,7 @@ import SwiftUI
 struct WelcomeView: View {
     @EnvironmentObject var viewModel: BitcoinViewModel
     @AppStorage("WELCOME_SHOWN") private var welcomeShown = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var titleOpacity    = 0.0
     @State private var titleVisible    = true
@@ -20,7 +21,7 @@ struct WelcomeView: View {
             // Title: fades in then out
             if titleVisible {
                 Text("Welcome")
-                    .font(.system(size: 32, weight: .medium))
+                    .appFont(32, .medium)
                     .foregroundColor(colors.textPrimary)
                     .opacity(titleOpacity)
                     .multilineTextAlignment(.center)
@@ -33,7 +34,7 @@ struct WelcomeView: View {
 
                     if messageVisible {
                         Text("Thanks for downloading my app. This is meant to be a simple, fun and consistent BTC price alert app that lets you set up custom audio alerts for price targets. No bloat, no ads. If you are already convinced bitcoin is the best monetary technology then get started setting up your alerts. If you are new to bitcoin or are not yet convinced, please consider doing more research and seeing how deep the rabbit hole goes. Stay humble, stack sats.")
-                            .font(.system(size: 16))
+                            .appFont(16)
                             .foregroundColor(colors.textSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
@@ -41,7 +42,10 @@ struct WelcomeView: View {
                     }
 
                     if buttonsVisible {
-                        HStack(spacing: 12) {
+                        let layout = dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(spacing: 12))
+                            : AnyLayout(HStackLayout(spacing: 12))
+                        layout {
                             // Learn More button
                             Button {
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -49,12 +53,7 @@ struct WelcomeView: View {
                                     UIApplication.shared.open(url)
                                 }
                             } label: {
-                                Text("Learn More")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(colors.btnText)
-                                    .frame(width: 150, height: 44)
-                                    .background(colors.textPrimary)
-                                    .clipShape(Capsule())
+                                Text("Learn More").filledButton(colors)
                             }
                             .buttonStyle(PressableButtonStyle())
 
@@ -63,15 +62,11 @@ struct WelcomeView: View {
                                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                                 welcomeShown = true
                             } label: {
-                                Text("Continue")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(colors.btnText)
-                                    .frame(width: 150, height: 44)
-                                    .background(colors.btnPump)
-                                    .clipShape(Capsule())
+                                Text("Continue").filledButton(colors, fill: colors.btnPump)
                             }
                             .buttonStyle(PressableButtonStyle())
                         }
+                        .padding(.horizontal, 24)
                         .padding(.top, 32)
                         .opacity(buttonsOpacity)
                     }

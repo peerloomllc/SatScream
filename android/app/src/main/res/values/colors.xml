@@ -5,20 +5,21 @@
     <!-- UI Semantics -->
     <color name="background_main">#FFFFFFFF</color>
     <color name="divider_line">#FFE0E0E0</color>
+    <color name="popup_surface">#FFFFFFFF</color>
 
     <!-- Text Colors -->
     <color name="text_primary">#FF000000</color>
     <color name="text_secondary">#FF4F4F4F</color>
-    <color name="text_tertiary">#FF7F7F7F</color>
+    <color name="text_tertiary">#FF6B6B6B</color>
     <color name="text_black">#FF000000</color>
     <color name="btn_background">#FFFFFFFF</color>
 
     <!-- Component Colors -->
-    <color name="btn_pump_background">#808080</color>
-    <color name="btn_dump_background">#808080</color>
+    <color name="btn_pump_background">#6B6B6B</color>
+    <color name="btn_dump_background">#6B6B6B</color>
 
-    <color name="btn_pump_background_pressed">#E0E0E0</color>
-    <color name="btn_dump_background_pressed">#E0E0E0</color>
+    <color name="btn_pump_background_pressed">#4F4F4F</color>
+    <color name="btn_dump_background_pressed">#4F4F4F</color>
 
     <color name="input_field_surface">#1F000000</color>
     <color name="input_field_stroke">#80000000</color>
@@ -29,6 +30,6 @@
     <color name="text_secondary_dark">#B0B0B0</color>
 
     <!-- Transient flash on the hero price when it ticks up/down -->
-    <color name="price_up">#16C784</color>
-    <color name="price_down">#EA3943</color>
+    <color name="price_up">#0A7F4F</color>
+    <color name="price_down">#D32F3A</color>
 </resources>
