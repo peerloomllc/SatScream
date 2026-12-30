@@ -15,7 +15,7 @@ SatScream is a free, native iOS Bitcoin price utility built around several iOS-s
 
 - **Home Screen widget** (small, medium, and large families) showing the live BTC price, updated on a WidgetKit timeline.
 - **Local price alerts** — the user sets custom "pump" (up) and "dump" (down) targets; when the live price crosses a target, the app posts a local notification with an alert sound. While the app is closed, the price is checked when the widget refreshes and in iOS background refresh. iOS schedules both, so these alerts can be late.
-- **Custom alert sounds** — users import their own audio for pump/dump alerts, stored locally on device.
+- **Custom alert sounds** — users import their own audio for pump/dump alerts, stored locally on device and also used for alerts sent while the app is closed.
 - **Two display modes** — tap the price to toggle between USD-per-BTC and sats-per-dollar.
 - **Manual dark mode.**
 
@@ -27,7 +27,7 @@ No login or credentials needed — fully functional on first launch.
 2. Add the **SatScream Home Screen widget** (small/medium/large) to keep the live price on your Home Screen.
 3. Tap "Set Pump Alert" or "Set Dump Alert" and enter a target.
 4. Allow notifications when prompted (used only for the user's own price alerts).
-5. When the price crosses a target, the app posts a local notification and plays a sound. (To demo quickly, set a target just past the current price so it fires within one ~60s poll.)
+5. When the price crosses a target, the app posts a local notification and plays a sound. The sound follows silent mode, so turn silent mode off to hear it. (To demo quickly, set a target just past the current price so it fires within one ~60s poll.)
 6. Optionally import a **custom alert sound** in Audio Settings.
 7. Tap the price to switch between USD and sats-per-dollar.
 

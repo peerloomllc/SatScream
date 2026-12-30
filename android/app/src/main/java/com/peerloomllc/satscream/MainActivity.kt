@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Button
@@ -21,9 +22,16 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -69,7 +77,7 @@ class MainActivity : AppCompatActivity() {
     private val prefsListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
-                Prefs.LAST_PRICE, Prefs.LAST_UPDATE_TIME,
+                Prefs.LAST_PRICE, Prefs.LAST_UPDATE_AT,
                 Prefs.PUMP_TRIGGERED, Prefs.DUMP_TRIGGERED ->
                     runOnUiThread { loadPriceFromPrefs() }
             }
@@ -147,9 +155,6 @@ class MainActivity : AppCompatActivity() {
         // Setup audio settings button
         setupAudioSettingsButton()
 
-        // Start background service
-        startBitcoinService()
-
         // Setup UI
         setupAlertUI()
 
@@ -163,6 +168,18 @@ class MainActivity : AppCompatActivity() {
         // Load initial price from SharedPreferences (set by BitcoinService)
         loadPriceFromPrefs()
         // Live updates are driven by the SharedPreferences listener registered in onResume().
+
+        // Without new prices nothing changes in the preferences, but the shown age still grows
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    renderLastUpdated()
+                    delay(60_000)
+                }
+            }
+        }
+
+        showSoundNotice()
     }
 
     private fun setupDarkModeToggle(isDarkMode: Boolean) {
@@ -275,13 +292,25 @@ class MainActivity : AppCompatActivity() {
         updateAlertStatusDisplays()
     }
 
-    private fun startBitcoinService() {
-        val serviceIntent = Intent(this, BitcoinService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent)
-        } else {
-            startService(serviceIntent)
+    /** Once after the update that made alert sounds follow the phone's silent mode. */
+    private fun showSoundNotice() {
+        val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
+        if (sharedPrefs.getBoolean(Prefs.SOUND_NOTICE_SHOWN, false)) return
+
+        fun choose(alwaysOn: Boolean) {
+            sharedPrefs.edit {
+                putBoolean(Prefs.SOUND_ALWAYS_ON, alwaysOn)
+                putBoolean(Prefs.SOUND_NOTICE_SHOWN, true)
+            }
+            BitcoinService.cancelSoundNotice(this)
         }
+        MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_SatScream_Dialog)
+            .setTitle(R.string.sound_notice_title)
+            .setMessage(R.string.sound_notice_message)
+            .setPositiveButton(R.string.sound_follow_silent) { _, _ -> choose(alwaysOn = false) }
+            .setNegativeButton(R.string.sound_always) { _, _ -> choose(alwaysOn = true) }
+            .setCancelable(false)
+            .show()
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
@@ -452,6 +481,8 @@ class MainActivity : AppCompatActivity() {
                         }
                         Toast.makeText(this, "Dump Alert Set!", Toast.LENGTH_SHORT).show()
                     }
+                    // "Stop" may have been tapped since the app was opened
+                    BitcoinService.resume(this)
                     bottomSheetDialog.dismiss()
                 } else {
                     Toast.makeText(this, "Please enter a valid price > $0", Toast.LENGTH_SHORT).show()
@@ -483,7 +514,6 @@ class MainActivity : AppCompatActivity() {
     private fun loadPriceFromPrefs() {
         val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
         val lastPrice = sharedPrefs.getFloat(Prefs.LAST_PRICE, 0f)
-        val lastUpdateTime = sharedPrefs.getString(Prefs.LAST_UPDATE_TIME, null)
 
         if (lastPrice > 0f) {
             // Capture the previous price before updatePriceDisplay overwrites it, so we
@@ -492,7 +522,7 @@ class MainActivity : AppCompatActivity() {
             val newPrice = lastPrice.toDouble()
 
             updatePriceDisplay(newPrice)
-            tvLastUpdated.text = lastUpdateTime ?: "Waiting for update..."
+            renderLastUpdated()
 
             if (previousPrice != null && newPrice != previousPrice) {
                 flashPrice(up = newPrice > previousPrice)
@@ -500,6 +530,18 @@ class MainActivity : AppCompatActivity() {
 
             // Update alert status displays based on triggered state
             updateAlertStatusDisplays()
+        }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun renderLastUpdated() {
+        val updatedAt = getSharedPreferences(Prefs.FILE, MODE_PRIVATE).getLong(Prefs.LAST_UPDATE_AT, 0L)
+        tvLastUpdated.text = when {
+            updatedAt == 0L -> "Waiting for update..."
+            BtcPrice.isOld(updatedAt) -> "Last updated: " + DateUtils.getRelativeTimeSpanString(
+                updatedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
+            )
+            else -> "Last updated: ${dateFormat.format(Date(updatedAt))}"
         }
     }
 
@@ -534,6 +576,19 @@ class MainActivity : AppCompatActivity() {
             // Fiat Mode: Show USD price
             BtcPrice.formatUsd(price)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        BitcoinService.appOpen = true
+        BitcoinService.resume(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations) return
+        BitcoinService.appOpen = false
+        BitcoinService.stopIfNotNeeded()
     }
 
     override fun onResume() {

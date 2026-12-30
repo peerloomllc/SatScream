@@ -34,4 +34,14 @@
 
     </LinearLayout>
 
+    <!-- When the price was fetched, shown only when it is old -->
+    <TextView
+        android:id="@+id/tvWidgetTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="4dp"
+        android:textSize="12sp"
+        android:visibility="gone"/>
+
 </FrameLayout>

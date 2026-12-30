@@ -13,6 +13,12 @@ object BtcPrice {
     /** Satoshis per whole bitcoin. */
     const val SATS_PER_BTC = 100_000_000.0
 
+    private const val OLD_AFTER_MS = 15 * 60_000L
+
+    /** Whether a price fetched at [updatedAt] (epoch milliseconds) is too old to look current. */
+    fun isOld(updatedAt: Long, now: Long = System.currentTimeMillis()): Boolean =
+        now - updatedAt > OLD_AFTER_MS
+
     /** Whole-dollar USD with thousands separators, e.g. 96500.50 -> "$96,500". */
     fun formatUsd(price: Double): String =
         String.format(Locale.US, "$%,d", price.toLong())

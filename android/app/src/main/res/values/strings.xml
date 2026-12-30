@@ -69,6 +69,19 @@
     <string name="play_audio">Play</string>
     <string name="reset_to_default">Reset to default</string>
     <string name="using_default_audio">Using default audio</string>
+    <string name="sound_follow_silent">Follow silent mode</string>
+    <string name="sound_follow_silent_desc">On: no alert sound while your phone is on silent, vibrate or Do Not Disturb. You still get the notification.\n\nOff: alerts always play, at your alarm volume.</string>
+
+    <!-- One-time message after the update that made sounds follow silent mode -->
+    <string name="sound_notice_title">Alert sounds now follow silent mode</string>
+    <string name="sound_notice_message">When your phone is on silent, vibrate or Do Not Disturb, price alerts no longer make a sound. You still get the notification.\n\nWant to hear every alert? Choose \"Always play\". You can change this in Audio Settings.</string>
+    <string name="sound_notice_text">Price alerts no longer make a sound when your phone is on silent. Tap to choose.</string>
+    <string name="sound_always">Always play</string>
+
+    <!-- Price notification -->
+    <string name="stop">Stop</string>
+    <string name="stopped_notice_title">Price alerts are off</string>
+    <string name="stopped_notice_text">Open SatScream to turn them back on.</string>
 
     <!-- Numpad Numbers -->
     <string name="numpad_0">0</string>

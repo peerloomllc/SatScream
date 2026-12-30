@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.switchmaterial.SwitchMaterial
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,6 +95,14 @@ class AudioSettingsActivity : AppCompatActivity() {
         btnPlayDumpAudio.setOnClickListener {
             it.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
             playTestAudio(false)
+        }
+
+        val sharedPrefs = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
+        findViewById<SwitchMaterial>(R.id.switchFollowSilent).apply {
+            isChecked = !sharedPrefs.getBoolean(Prefs.SOUND_ALWAYS_ON, false)
+            setOnCheckedChangeListener { _, follow ->
+                sharedPrefs.edit { putBoolean(Prefs.SOUND_ALWAYS_ON, !follow) }
+            }
         }
 
         // Load current status

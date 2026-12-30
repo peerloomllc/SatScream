@@ -211,6 +211,13 @@ struct MainView: View {
                 }
             }
         }
+        // Once after the update that made alert sounds follow silent mode
+        .alert("Alert sounds now follow silent mode", isPresented: $viewModel.showSoundNotice) {
+            Button("Follow silent mode") { viewModel.answerSoundNotice(alwaysOn: false) }
+            Button("Always play") { viewModel.answerSoundNotice(alwaysOn: true) }
+        } message: {
+            Text("When your iPhone is on silent, price alerts no longer make a sound. You still get the notification.\n\nWant to hear every alert while the app is open? Choose \"Always play\". You can change this in Audio Settings. Alerts sent while the app is closed always follow silent mode.")
+        }
         .sheet(isPresented: $showPumpSheet) {
             PriceInputSheet(isPump: true)
             .environmentObject(viewModel)

@@ -7,6 +7,8 @@
         tools:ignore="ForegroundServicesPolicy" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Keeps the phone awake for the few seconds of a price check while it sleeps -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Declare which apps we query for Lightning wallet support -->
     <queries>
@@ -26,9 +28,7 @@
     </queries>
 
     <application
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
+        android:allowBackup="false"
         android:icon="@mipmap/btc_launcher"
         android:roundIcon="@mipmap/btc_launcher"
         android:label="@string/app_name"
@@ -105,15 +105,27 @@
                 android:value="Continuously monitors the live Bitcoin price to deliver the user-configured pump and dump price alerts and keep the price notification and home-screen widget up to date." />
         </service>
 
-        <!-- Receiver to restart service after device reboot -->
+        <!-- Receiver to restart service after device reboot and app update -->
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Runs for a moment when a widget is placed -->
+        <activity
+            android:name=".WidgetSetupActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <!-- Bitcoin Price Widget -->
         <receiver

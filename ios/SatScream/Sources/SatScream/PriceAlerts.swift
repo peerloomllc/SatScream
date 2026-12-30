@@ -11,7 +11,7 @@ enum Prefs {
     static let welcomeShown      = "WELCOME_SHOWN"
     static let darkMode          = "DARK_MODE"
     static let lastPrice         = "LAST_PRICE"
-    static let lastUpdateTime    = "LAST_UPDATE_TIME"
+    static let lastUpdateAt      = "LAST_UPDATE_AT"  // seconds since 1970, when lastPrice was fetched
     static let btcStandardMode   = "BITCOIN_STANDARD_MODE"
 
     static let pumpTarget        = "TARGET_PRICE_PUMP"
@@ -21,10 +21,37 @@ enum Prefs {
     static let pumpIsBitcoinMode = "PUMP_ALERT_IS_BITCOIN_MODE"
     static let dumpIsBitcoinMode = "DUMP_ALERT_IS_BITCOIN_MODE"
 
-    static let customPumpAudioPath = "CUSTOM_PUMP_AUDIO_PATH"
-    static let customDumpAudioPath = "CUSTOM_DUMP_AUDIO_PATH"
     static let customPumpAudioName = "CUSTOM_PUMP_AUDIO_NAME"
     static let customDumpAudioName = "CUSTOM_DUMP_AUDIO_NAME"
+
+    static let soundAlwaysOn     = "SOUND_ALWAYS_ON"     // false (default): follow silent mode
+    static let soundNoticeShown  = "SOUND_NOTICE_SHOWN"  // the one-time message was answered
+}
+
+/// How long a price still looks current
+let priceIsOldAfter: TimeInterval = 15 * 60
+
+// MARK: - Custom Sounds
+
+enum CustomSound {
+
+    /// Where a custom alert sound is kept. A notification finds it here by name, also when the
+    /// widget sends it. Always ask for this path and never save it: iOS can move the folder
+    /// when the app updates.
+    static func url(isPump: Bool) -> URL {
+        let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Prefs.suite)
+        return (group ?? URL(fileURLWithPath: NSHomeDirectory()))
+            .appendingPathComponent("Library/Sounds", isDirectory: true)
+            .appendingPathComponent(isPump ? "custom_pump_audio.caf" : "custom_dump_audio.caf")
+    }
+
+    static func forNotification(isPump: Bool) -> UNNotificationSound {
+        let custom = url(isPump: isPump)
+        let name = FileManager.default.fileExists(atPath: custom.path)
+            ? custom.lastPathComponent
+            : (isPump ? "pump.wav" : "dump.wav")
+        return UNNotificationSound(named: UNNotificationSoundName(name))
+    }
 }
 
 // MARK: - Alerts
@@ -90,18 +117,14 @@ enum PriceAlerts {
     static func handleBackgroundPrice(_ price: Double) async {
         guard let defaults = UserDefaults(suiteName: Prefs.suite) else { return }
 
-        let fmt = DateFormatter()
-        fmt.dateFormat = "hh:mm:ss a"
-        fmt.locale = Locale(identifier: "en_US")
         defaults.set(Float(price), forKey: Prefs.lastPrice)
-        defaults.set("Last updated: \(fmt.string(from: Date()))", forKey: Prefs.lastUpdateTime)
+        defaults.set(Date().timeIntervalSince1970, forKey: Prefs.lastUpdateAt)
 
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         guard settings.authorizationStatus == .authorized else { return }
         for hit in await check(price: price, defaults: defaults) {
             // No audio player while the app is closed: the notification carries the sound
-            let sound = UNNotificationSoundName(hit.isPump ? "pump.wav" : "dump.wav")
-            await notify(hit, sound: UNNotificationSound(named: sound))
+            await notify(hit, sound: CustomSound.forNotification(isPump: hit.isPump))
         }
     }
 

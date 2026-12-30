@@ -24,6 +24,8 @@ class BitcoinViewModel: ObservableObject {
 
     @Published var pumpAudioName: String? = nil
     @Published var dumpAudioName: String? = nil
+    @Published var soundAlwaysOn: Bool = false
+    @Published var showSoundNotice: Bool = false
 
     // MARK: - Private
     private let defaults: UserDefaults
@@ -55,21 +57,50 @@ class BitcoinViewModel: ObservableObject {
         isDarkMode          = defaults.bool(forKey: Prefs.darkMode)
         isBitcoinStandardMode = defaults.bool(forKey: Prefs.btcStandardMode)
 
+        loadSavedPrice()
+
+        loadCustomAudio(isPump: true)
+        loadCustomAudio(isPump: false)
+        soundAlwaysOn = defaults.bool(forKey: Prefs.soundAlwaysOn)
+
+        // The message about silent mode is for people who had the app before that change
+        if !UserDefaults.standard.bool(forKey: Prefs.welcomeShown) {
+            defaults.set(true, forKey: Prefs.soundNoticeShown)
+        }
+        showSoundNotice = !defaults.bool(forKey: Prefs.soundNoticeShown)
+    }
+
+    /// Shows the last saved price, which the widget or a background check may have fetched
+    private func loadSavedPrice() {
         let lastPrice = defaults.float(forKey: Prefs.lastPrice)
         if lastPrice > 0 {
             currentPrice = Double(lastPrice)
             formattedPrice = formatDisplay(price: Double(lastPrice))
-            lastUpdatedText = defaults.string(forKey: Prefs.lastUpdateTime) ?? "Waiting for update..."
+            updateLastUpdatedText()
         }
         updateAlertStatusDisplay()
+    }
 
-        pumpAudioName = defaults.string(forKey: Prefs.customPumpAudioName)
-        dumpAudioName = defaults.string(forKey: Prefs.customDumpAudioName)
+    private func updateLastUpdatedText() {
+        let savedAt = defaults.double(forKey: Prefs.lastUpdateAt)
+        guard savedAt > 0 else {
+            lastUpdatedText = "Waiting for update..."
+            return
+        }
+        let date = Date(timeIntervalSince1970: savedAt)
+        if Date().timeIntervalSince(date) > priceIsOldAfter {
+            let formatter = RelativeDateTimeFormatter()
+            formatter.locale = Locale(identifier: "en_US")
+            lastUpdatedText = "Last updated: \(formatter.localizedString(for: date, relativeTo: Date()))"
+        } else {
+            lastUpdatedText = "Last updated: \(formatTime(date))"
+        }
     }
 
     // MARK: - Timer
     func startPriceTimer() {
         guard timer == nil else { return }
+        loadSavedPrice()
         // Fetch immediately, then every 60 seconds (mirrors Android BitcoinService)
         Task { await fetchBitcoinPrice() }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -94,7 +125,10 @@ class BitcoinViewModel: ObservableObject {
         let secondaryURL = URL(string: "https://api.coinbase.com/v2/prices/BTC-USD/spot")!
         if let price = await fetchFromCoinbase(url: secondaryURL) {
             await handlePriceUpdate(price)
+            return
         }
+        // No new price, so the shown age has grown
+        updateLastUpdatedText()
     }
 
     private func fetchFromCoinGecko(url: URL) async -> Double? {
@@ -135,13 +169,12 @@ class BitcoinViewModel: ObservableObject {
         }
 
         // Save to UserDefaults
-        let timeStr = "Last updated: \(formatTime(Date()))"
         defaults.set(Float(price), forKey: Prefs.lastPrice)
-        defaults.set(timeStr, forKey: Prefs.lastUpdateTime)
+        defaults.set(Date().timeIntervalSince1970, forKey: Prefs.lastUpdateAt)
 
         // Update UI
         formattedPrice  = formatDisplay(price: price)
-        lastUpdatedText = timeStr
+        updateLastUpdatedText()
 
         // Check alerts before the widget reloads, so it doesn't send the same alert again
         checkAlerts(price: price)
@@ -316,83 +349,128 @@ class BitcoinViewModel: ObservableObject {
     }
 
     // MARK: - Audio
-    func playAlertSound(isPump: Bool) {
-        // Route to .playback so the alert is audible even with the ring/silent switch on,
-        // and activate the session — without this an AVAudioPlayer often produces no sound.
+    /// An alert follows the ring/silent switch unless the user chose "Always play".
+    /// The play button in Audio Settings is always audible.
+    func playAlertSound(isPump: Bool, preview: Bool = false) {
+        // Activate the session: without this an AVAudioPlayer often produces no sound.
+        // Both categories let music go on, .playback turns it down for the sound.
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .default, options: [])
+        if soundAlwaysOn || preview {
+            try? session.setCategory(.playback, mode: .default, options: [.duckOthers])
+        } else {
+            try? session.setCategory(.ambient, mode: .default, options: [])
+        }
         try? session.setActive(true)
 
-        let customPathKey = isPump ? Prefs.customPumpAudioPath : Prefs.customDumpAudioPath
-
-        if let customPath = defaults.string(forKey: customPathKey) {
-            let file = URL(fileURLWithPath: customPath)
-            if FileManager.default.fileExists(atPath: customPath),
-            let player = try? AVAudioPlayer(contentsOf: file) {
-                audioPlayer = player
-                player.play()
-                return
-            } else {
-                // Clean up invalid path
-                defaults.removeObject(forKey: customPathKey)
-            }
-        }
-
-        // Default audio from bundle
         let assetName = isPump ? "pump" : "dump"
-        if let url = Bundle.appResources.url(forResource: assetName, withExtension: "wav"),
-        let player = try? AVAudioPlayer(contentsOf: url) {
-            audioPlayer = player
-            player.play()
+        let custom = try? AVAudioPlayer(contentsOf: CustomSound.url(isPump: isPump))
+        let standard = Bundle.appResources.url(forResource: assetName, withExtension: "wav")
+        guard let player = custom ?? standard.flatMap({ try? AVAudioPlayer(contentsOf: $0) }) else { return }
+
+        audioPlayer = player
+        player.play()
+
+        // Give music its volume back when the sound is done
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64((player.duration + 0.3) * 1_000_000_000))
+            guard self?.audioPlayer === player else { return }
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
         }
+    }
+
+    func setSoundAlwaysOn(_ value: Bool) {
+        soundAlwaysOn = value
+        defaults.set(value, forKey: Prefs.soundAlwaysOn)
+    }
+
+    func answerSoundNotice(alwaysOn: Bool) {
+        setSoundAlwaysOn(alwaysOn)
+        defaults.set(true, forKey: Prefs.soundNoticeShown)
+        showSoundNotice = false
     }
 
     // MARK: - Custom Audio Management
     func saveCustomAudio(sourceURL: URL, isPump: Bool) throws {
-        let fileName = isPump ? "custom_pump_audio.wav" : "custom_dump_audio.wav"
-        let docsDir  = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        let dest     = docsDir.appendingPathComponent(fileName)
-
         // Check duration (5 seconds max, mirrors Android)
-        let asset    = try AVAudioPlayer(contentsOf: sourceURL)
+        let asset = try AVAudioPlayer(contentsOf: sourceURL)
         guard asset.duration <= 5.0 else {
             throw AudioError.tooLong(Int(asset.duration))
         }
 
-        if FileManager.default.fileExists(atPath: dest.path) {
-            try FileManager.default.removeItem(at: dest)
-        }
-        try FileManager.default.copyItem(at: sourceURL, to: dest)
-
-        let pathKey = isPump ? Prefs.customPumpAudioPath : Prefs.customDumpAudioPath
-        let nameKey = isPump ? Prefs.customPumpAudioName : Prefs.customDumpAudioName
-        defaults.set(dest.path, forKey: pathKey)
-        defaults.set(sourceURL.lastPathComponent, forKey: nameKey)
-
-        if isPump { pumpAudioName = sourceURL.lastPathComponent }
-        else       { dumpAudioName = sourceURL.lastPathComponent }
+        try convertAudio(sourceURL, isPump: isPump)
+        setCustomAudioName(sourceURL.lastPathComponent, isPump: isPump)
     }
 
     func resetCustomAudio(isPump: Bool) {
-        let pathKey = isPump ? Prefs.customPumpAudioPath : Prefs.customDumpAudioPath
-        let nameKey = isPump ? Prefs.customPumpAudioName : Prefs.customDumpAudioName
+        try? FileManager.default.removeItem(at: CustomSound.url(isPump: isPump))
+        setCustomAudioName(nil, isPump: isPump)
+    }
 
-        if let path = defaults.string(forKey: pathKey) {
-            try? FileManager.default.removeItem(atPath: path)
+    private func setCustomAudioName(_ name: String?, isPump: Bool) {
+        // Setting nil removes the entry
+        defaults.set(name, forKey: isPump ? Prefs.customPumpAudioName : Prefs.customDumpAudioName)
+        if isPump { pumpAudioName = name } else { dumpAudioName = name }
+    }
+
+    /// Up to 1.0.9 the sound was kept in Documents under a saved path that an update could break.
+    /// The file itself is still there, so it is moved to its new place. A name without a file is
+    /// cleared, so the settings show what will really play.
+    private func loadCustomAudio(isPump: Bool) {
+        guard let name = defaults.string(forKey: isPump ? Prefs.customPumpAudioName : Prefs.customDumpAudioName)
+        else { return }
+
+        if !FileManager.default.fileExists(atPath: CustomSound.url(isPump: isPump).path) {
+            let old = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+                .appendingPathComponent(isPump ? "custom_pump_audio.wav" : "custom_dump_audio.wav")
+            do {
+                try convertAudio(old, isPump: isPump)
+                try? FileManager.default.removeItem(at: old)
+            } catch {
+                NSLog("[SatScream] custom sound not found: \(error.localizedDescription)")
+                setCustomAudioName(nil, isPump: isPump)
+                return
+            }
         }
-        defaults.removeObject(forKey: pathKey)
-        defaults.removeObject(forKey: nameKey)
+        setCustomAudioName(name, isPump: isPump)
+    }
 
-        if isPump { pumpAudioName = nil } else { dumpAudioName = nil }
+    /// Saves any audio file as 16-bit PCM. iOS plays only a few formats in a notification.
+    private func convertAudio(_ source: URL, isPump: Bool) throws {
+        let input = try AVAudioFile(forReading: source)
+        let format = input.processingFormat
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(input.length)) else {
+            throw AudioError.unreadable
+        }
+        try input.read(into: buffer)
+
+        let dest = CustomSound.url(isPump: isPump)
+        try FileManager.default.createDirectory(
+            at: dest.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        let output = try AVAudioFile(
+            forWriting: dest,
+            settings: [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: format.sampleRate,
+                AVNumberOfChannelsKey: format.channelCount,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsBigEndianKey: false
+            ],
+            commonFormat: format.commonFormat,
+            interleaved: format.isInterleaved
+        )
+        try output.write(from: buffer)
     }
 
     enum AudioError: LocalizedError {
         case tooLong(Int)
+        case unreadable
         var errorDescription: String? {
-            if case .tooLong(let sec) = self {
-                return "Audio file too long (\(sec)s). Maximum is 5 seconds."
+            switch self {
+            case .tooLong(let sec): return "Audio file too long (\(sec)s). Maximum is 5 seconds."
+            case .unreadable:       return "This audio file can't be used."
             }
-            return nil
         }
     }
 }

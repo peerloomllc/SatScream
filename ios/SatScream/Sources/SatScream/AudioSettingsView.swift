@@ -56,6 +56,9 @@ struct AudioSettingsView: View {
                             statusText: viewModel.dumpAudioName.map { "Using custom audio \"\($0)\"" } ?? "Using default audio",
                             isPump: false
                         )
+                        .padding(.bottom, 32)
+
+                        silentModeSection
                     }
                     .padding(24)
                 }
@@ -91,6 +94,26 @@ struct AudioSettingsView: View {
         })
     }
 
+    private var silentModeSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: Binding(
+                get: { !viewModel.soundAlwaysOn },
+                set: { viewModel.setSoundAlwaysOn(!$0) }
+            )) {
+                Text("Follow silent mode")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundColor(colors.textPrimary)
+            }
+
+            Text("On: no alert sound while your iPhone is on silent. You still get the notification.\n\nOff: alerts always play while the app is open. Alerts sent while the app is closed always follow silent mode.")
+            .font(.system(size: 14))
+            .foregroundColor(colors.textSecondary)
+        }
+        .padding(20)
+        .background(colors.inputSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+
     @ViewBuilder
     private func audioSection(title: String, statusText: String, isPump: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -104,7 +127,7 @@ struct AudioSettingsView: View {
 
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    viewModel.playAlertSound(isPump: isPump)
+                    viewModel.playAlertSound(isPump: isPump, preview: true)
                 } label: {
                     Image(systemName: "play.fill")
                     .foregroundColor(colors.textSecondary)

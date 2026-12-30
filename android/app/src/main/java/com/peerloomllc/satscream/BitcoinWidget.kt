@@ -8,8 +8,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
+import java.text.DateFormat
 
 class BitcoinWidget : AppWidgetProvider() {
 
@@ -36,14 +39,20 @@ class BitcoinWidget : AppWidgetProvider() {
     }
 
     override fun onEnabled(context: Context) {
-        // First widget instance created
+        // First widget instance created: WidgetSetupActivity starts the price checks
     }
 
     override fun onDisabled(context: Context) {
         // Last widget instance removed
+        BitcoinService.stopIfNotNeeded()
     }
 
     companion object {
+        fun isPlaced(context: Context): Boolean =
+            AppWidgetManager.getInstance(context)
+                .getAppWidgetIds(ComponentName(context, BitcoinWidget::class.java))
+                .isNotEmpty()
+
         fun updateAppWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -55,6 +64,8 @@ class BitcoinWidget : AppWidgetProvider() {
             val isBitcoinStandardMode = prefs.getBoolean(Prefs.BITCOIN_STANDARD_MODE, false)
             val isDarkMode = prefs.getBoolean(Prefs.DARK_MODE, false)
             val isTransparent = prefs.getBoolean(Prefs.WIDGET_TRANSPARENT, false)
+            val updatedAt = prefs.getLong(Prefs.LAST_UPDATE_AT, 0L)
+            val isOld = price > 0 && (BtcPrice.isOld(updatedAt) || prefs.getBoolean(Prefs.STOPPED, false))
 
             // Get widget dimensions for dynamic text sizing
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
@@ -87,6 +98,16 @@ class BitcoinWidget : AppWidgetProvider() {
             // Set dynamic text size based on widget dimensions (50% of smaller dimension)
             views.setTextViewTextSize(R.id.tvWidgetPrice, TypedValue.COMPLEX_UNIT_SP, textSize)
 
+            // An old price is dimmed and gets the time it was fetched
+            views.setFloat(R.id.tvWidgetPrice, "setAlpha", if (isOld) 0.7f else 1f)
+            views.setViewVisibility(R.id.tvWidgetTime, if (isOld && updatedAt > 0) View.VISIBLE else View.GONE)
+            views.setTextViewText(
+                R.id.tvWidgetTime,
+                DateUtils.formatSameDayTime(
+                    updatedAt, System.currentTimeMillis(), DateFormat.MEDIUM, DateFormat.SHORT
+                )
+            )
+
             if (isTransparent) {
                 // No container — force white glyphs; the layout's dark halo provides contrast on
                 // any wallpaper.
@@ -101,6 +122,7 @@ class BitcoinWidget : AppWidgetProvider() {
                     Color.parseColor("#212121")  // text_primary_light
                 }
                 views.setTextColor(R.id.tvWidgetPrice, textPrimaryColor)
+                views.setTextColor(R.id.tvWidgetTime, textPrimaryColor)
                 views.setImageViewResource(
                     R.id.widgetBackground,
                     if (isDarkMode) R.drawable.widget_background_dark else R.drawable.widget_background_light
