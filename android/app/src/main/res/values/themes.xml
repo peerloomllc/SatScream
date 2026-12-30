@@ -26,6 +26,15 @@
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.SatScream.BottomSheet</item>
     </style>
 
+    <!-- Text and switch colors that fit the black and white app -->
+    <style name="ThemeOverlay.SatScream.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorPrimary">@color/text_primary</item>
+    </style>
+
+    <style name="ThemeOverlay.SatScream.Switch" parent="">
+        <item name="colorSecondary">@color/text_primary</item>
+    </style>
+
     <style name="ShapeAppearance.SatScream.BottomSheet" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSizeTopLeft">28dp</item>

@@ -15,6 +15,8 @@ struct PriceEntry: TimelineEntry {
     let date: Date
     let priceText: String
     let isDarkMode: Bool
+    var isOld = false
+    var updatedText: String? = nil  // when the price was fetched, only for an old price
 }
 
 // MARK: - Timeline Provider
@@ -28,7 +30,7 @@ struct PriceProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (PriceEntry) -> Void) {
         // Snapshots must return immediately (widget gallery, transitions), so never
         // hit the network here — render whatever price is already cached.
-        completion(makeEntry())
+        completion(makeEntry(at: Date(), freshPrice: nil, fetchedAt: savedAt()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PriceEntry>) -> Void) {
@@ -44,17 +46,29 @@ struct PriceProvider: TimelineProvider {
                 NSLog("[SatScreamWidget] timeline fell back to the cached price")
             }
 
-            let entry = makeEntry(freshPrice: fresh)
+            // iOS may not reload the widget for hours, so plan ahead for this price getting old
+            // and, because the time then becomes a date, for the next day
+            let now = Date()
+            let fetchedAt = fresh == nil ? savedAt() : now
+            let laterDates = [
+                fetchedAt.addingTimeInterval(priceIsOldAfter),
+                Calendar.current.startOfDay(for: now.addingTimeInterval(24 * 3600))
+            ].filter { $0 > now }.sorted()
+            let entries = ([now] + laterDates).map { makeEntry(at: $0, freshPrice: fresh, fetchedAt: fetchedAt) }
             // Ask for 5 min. iOS will not grant all of these - it rations reloads out of a
             // daily budget (roughly 40-70) and spends them around the times the user is
             // actually on the device. Asking often is how we get the most of that budget
             // during active use; the system throttles the rest.
             let nextUpdate = Calendar.current.date(byAdding: .minute, value: 5, to: Date())!
-            completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+            completion(Timeline(entries: entries, policy: .after(nextUpdate)))
         }
     }
 
-    private func makeEntry(freshPrice: Double? = nil) -> PriceEntry {
+    private func savedAt() -> Date {
+        Date(timeIntervalSince1970: UserDefaults(suiteName: suiteName)?.double(forKey: Prefs.lastUpdateAt) ?? 0)
+    }
+
+    private func makeEntry(at date: Date, freshPrice: Double?, fetchedAt: Date) -> PriceEntry {
         // If the shared container URL is nil, the App Group isn't provisioned for this
         // extension — the widget then can't see the app's data and will render the "—"
         // placeholder. Log it so the cause is visible in Console during diagnosis.
@@ -80,7 +94,24 @@ struct PriceProvider: TimelineProvider {
             priceText = isBSM ? "—/$" : "$—"
         }
 
-        return PriceEntry(date: Date(), priceText: priceText, isDarkMode: isDark)
+        let isOld = price > 0 && date.timeIntervalSince(fetchedAt) >= priceIsOldAfter
+        return PriceEntry(
+            date: date,
+            priceText: priceText,
+            isDarkMode: isDark,
+            isOld: isOld,
+            updatedText: isOld && fetchedAt.timeIntervalSince1970 > 0 ? formatFetched(fetchedAt, on: date) : nil
+        )
+    }
+
+    /// The time on the same day, the date after that
+    private func formatFetched(_ fetchedAt: Date, on date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.setLocalizedDateFormatFromTemplate(
+            Calendar.current.isDate(fetchedAt, inSameDayAs: date) ? "jm" : "MMMd"
+        )
+        return f.string(from: fetchedAt)
     }
 
     private func formatCommas(_ value: Int64) -> String {
@@ -144,13 +175,21 @@ struct SatScreamWidgetView: View {
         ZStack(alignment: .topTrailing) {
             Text(entry.priceText)
                 .font(.system(size: fontSize, weight: .thin, design: .default))
-                .foregroundColor(textColor)
+                .foregroundColor(textColor.opacity(entry.isOld ? 0.5 : 1))
                 .minimumScaleFactor(0.3)
                 .lineLimit(1)
                 .padding(10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             refreshButton
+        }
+        .overlay(alignment: .bottom) {
+            if let updatedText = entry.updatedText {
+                Text(updatedText)
+                    .font(.system(size: 12))
+                    .foregroundColor(textColor)
+                    .padding(.bottom, 6)
+            }
         }
         .widgetBackground(bgColor)
     }

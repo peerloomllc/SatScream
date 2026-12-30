@@ -189,6 +189,35 @@
 
             </LinearLayout>
 
+            <!-- Silent mode Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/audio_card_bg"
+                android:padding="@dimen/spacing_large"
+                android:layout_marginTop="@dimen/spacing_large">
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switchFollowSilent"
+                    android:theme="@style/ThemeOverlay.SatScream.Switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/min_touch_target"
+                    android:text="@string/sound_follow_silent"
+                    android:textSize="18sp"
+                    android:textColor="@color/text_primary"
+                    android:fontFamily="sans-serif-medium"/>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/sound_follow_silent_desc"
+                    android:textSize="14sp"
+                    android:textColor="@color/text_secondary"/>
+
+            </LinearLayout>
+
         </LinearLayout>
 
     </ScrollView>

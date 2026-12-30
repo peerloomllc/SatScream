@@ -82,7 +82,11 @@ class WelcomeActivity : AppCompatActivity() {
     private fun finishWelcome() {
         // Mark welcome as shown
         val prefs = getSharedPreferences("BitcoinPrefs", MODE_PRIVATE)
-        prefs.edit().putBoolean("WELCOME_SHOWN", true).apply()
+        prefs.edit()
+            .putBoolean("WELCOME_SHOWN", true)
+            // New users start with this behaviour, so they don't need the message about the change
+            .putBoolean(Prefs.SOUND_NOTICE_SHOWN, true)
+            .apply()
 
         // Navigate to MainActivity
         val intent = Intent(this, MainActivity::class.java)

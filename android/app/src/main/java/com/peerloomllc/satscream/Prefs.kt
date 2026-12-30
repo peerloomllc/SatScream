@@ -14,7 +14,9 @@ object Prefs {
     const val FILE = "BitcoinPrefs"
 
     const val LAST_PRICE = "LAST_PRICE"
-    const val LAST_UPDATE_TIME = "LAST_UPDATE_TIME"
+
+    // When LAST_PRICE was fetched, in epoch milliseconds
+    const val LAST_UPDATE_AT = "LAST_UPDATE_AT"
 
     const val PUMP_TARGET = "TARGET_PRICE_PUMP"
     const val DUMP_TARGET = "TARGET_PRICE_DUMP"
@@ -35,4 +37,13 @@ object Prefs {
     const val CUSTOM_DUMP_AUDIO_PATH = "CUSTOM_DUMP_AUDIO_PATH"
     const val CUSTOM_PUMP_AUDIO_NAME = "CUSTOM_PUMP_AUDIO_NAME"
     const val CUSTOM_DUMP_AUDIO_NAME = "CUSTOM_DUMP_AUDIO_NAME"
+
+    // False (default): alert sounds follow the phone's silent mode and Do Not Disturb
+    const val SOUND_ALWAYS_ON = "SOUND_ALWAYS_ON"
+
+    // The one-time message that alert sounds now follow silent mode has been answered
+    const val SOUND_NOTICE_SHOWN = "SOUND_NOTICE_SHOWN"
+
+    // "Stop" was tapped in the price notification. Opening the app clears it.
+    const val STOPPED = "STOPPED"
 }
