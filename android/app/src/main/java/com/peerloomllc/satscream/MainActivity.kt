@@ -795,8 +795,9 @@ class MainActivity : AppCompatActivity() {
     private fun formatPrice(price: Double): String =
         formatInShownUnit(if (isBitcoinStandardMode) BtcPrice.satsPerDollar(price) else price.toLong())
 
+    // No line break inside "2,500 sats/$": a no-break space and a word joiner
     private fun formatInShownUnit(value: Long): String =
-        String.format(Locale.US, if (isBitcoinStandardMode) "%,d sats/$" else "$%,d", value)
+        String.format(Locale.US, if (isBitcoinStandardMode) "%,d\u00A0sats/\u2060$" else "$%,d", value)
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
