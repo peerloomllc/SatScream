@@ -7,7 +7,8 @@
         <item name="colorPrimaryVariant">@color/divider_line</item>
         <item name="colorOnPrimary">@color/white</item>
 
-        <item name="android:statusBarColor">@color/black</item>
+        <item name="android:statusBarColor">@color/background_main</item>
+        <item name="android:windowLightStatusBar">true</item>
 
         <!-- Background / surface colors -->
         <item name="android:colorBackground">@color/background_main</item>

@@ -212,7 +212,8 @@ struct MainView: View {
             }
             .buttonStyle(PressableButtonStyle())
 
-            Text(status)
+            // No line break inside "2,500 sats/$": a no-break space and a word joiner
+            Text(status.replacingOccurrences(of: " sats/$", with: "\u{00A0}sats/\u{2060}$"))
             .appFont(14)
             .foregroundColor(colors.textTertiary)
         }
