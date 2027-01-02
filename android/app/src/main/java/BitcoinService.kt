@@ -219,6 +219,40 @@ class BitcoinService : Service() {
                 manager.createNotificationChannel(alertChannel)
             }
         }
+
+        /** Returns the AudioAttributes usage to play with, or null when the alert should stay quiet. */
+        internal fun alertAudioUsage(
+            alwaysOn: Boolean,
+            ringerMode: Int,
+            interruptionFilter: Int,
+            channelBypassesDnd: Boolean,
+            notificationAudible: Boolean
+        ): Int? {
+            if (alwaysOn) return AudioAttributes.USAGE_ALARM
+            return when (interruptionFilter) {
+                NotificationManager.INTERRUPTION_FILTER_ALL,
+                NotificationManager.INTERRUPTION_FILTER_UNKNOWN ->
+                    if (ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                        AudioAttributes.USAGE_NOTIFICATION
+                    } else {
+                        null
+                    }
+                // While Do Not Disturb is on, Android reports external ringerMode as SILENT even
+                // when the phone's own ringer is normal, and AppOps mutes USAGE_NOTIFICATION for
+                // app MediaPlayers even when the channel bypasses DND. Use USAGE_ALARM once the
+                // channel override and unmuted notification stream are confirmed.
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY ->
+                    if (channelBypassesDnd &&
+                        ringerMode != AudioManager.RINGER_MODE_VIBRATE &&
+                        notificationAudible
+                    ) {
+                        AudioAttributes.USAGE_ALARM
+                    } else {
+                        null
+                    }
+                else -> null
+            }
+        }
     }
 
     // Runs the next check right away instead of waiting for the minute to pass
@@ -525,11 +559,11 @@ class BitcoinService : Service() {
 
     // Creates a MediaPlayer that releases itself once playback finishes, so a short alert
     // sound doesn't leak a native player until the next alert or onDestroy().
-    private fun newSelfReleasingPlayer(alwaysOn: Boolean): MediaPlayer =
+    private fun newSelfReleasingPlayer(audioUsage: Int): MediaPlayer =
         MediaPlayer().apply {
             setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(if (alwaysOn) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
+                    .setUsage(audioUsage)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             )
@@ -541,27 +575,28 @@ class BitcoinService : Service() {
             }
         }
 
-    /** Whether the phone's silent mode and Do Not Disturb let an alert make a sound now. */
-    private fun phoneAllowsSound(): Boolean {
+    /** Returns the audio usage to play an alert on now, or null if the phone should stay quiet. */
+    private fun resolvedAlertAudioUsage(alwaysOn: Boolean): Int? {
         val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return false
-
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        return when (manager.currentInterruptionFilter) {
-            NotificationManager.INTERRUPTION_FILTER_ALL,
-            NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> true
-            // The user can let price alerts through in the phone's own settings
-            NotificationManager.INTERRUPTION_FILTER_PRIORITY ->
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                    manager.getNotificationChannel(ALERT_CHANNEL_ID)?.canBypassDnd() == true
-            else -> false
-        }
+        val channelBypassesDnd = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            manager.getNotificationChannel(ALERT_CHANNEL_ID)?.canBypassDnd() == true
+        val notificationAudible = !audio.isStreamMute(AudioManager.STREAM_NOTIFICATION) &&
+            audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0
+
+        return alertAudioUsage(
+            alwaysOn = alwaysOn,
+            ringerMode = audio.ringerMode,
+            interruptionFilter = manager.currentInterruptionFilter,
+            channelBypassesDnd = channelBypassesDnd,
+            notificationAudible = notificationAudible
+        )
     }
 
     private fun playAlertSound(isPump: Boolean) {
         val alwaysOn = getSharedPreferences(Prefs.FILE, MODE_PRIVATE)
             .getBoolean(Prefs.SOUND_ALWAYS_ON, false)
-        if (!alwaysOn && !phoneAllowsSound()) return
+        val audioUsage = resolvedAlertAudioUsage(alwaysOn) ?: return
 
         try {
             // Release any existing MediaPlayer
@@ -589,7 +624,7 @@ class BitcoinService : Service() {
             if (useCustomAudio && customAudioPath != null) {
                 // Use custom audio file
                 try {
-                    mediaPlayer = newSelfReleasingPlayer(alwaysOn)
+                    mediaPlayer = newSelfReleasingPlayer(audioUsage)
                     mediaPlayer?.setDataSource(customAudioPath)
                     mediaPlayer?.prepare()
                     mediaPlayer?.start()
@@ -610,7 +645,7 @@ class BitcoinService : Service() {
 
                 val afd = assets.openFd(assetFileName)
 
-                mediaPlayer = newSelfReleasingPlayer(alwaysOn)
+                mediaPlayer = newSelfReleasingPlayer(audioUsage)
                 mediaPlayer?.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                 afd.close()
 
